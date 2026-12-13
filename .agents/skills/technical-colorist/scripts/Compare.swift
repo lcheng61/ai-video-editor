@@ -13,6 +13,19 @@ let plan = try JSONDecoder().decode(Plan.self, from: FileHandle.standardInput.re
 let player = AVPlayer(url: URL(fileURLWithPath: plan.movie))
 let app = NSApplication.shared
 
+// Reference AVPlayerView directly so standalone swiftc builds link AVKit.
+struct Playback: NSViewRepresentable {
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = player
+        view.controlsStyle = .floating
+        view.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {}
+}
+
 struct Comparison: View {
     @State var style = plan.style
     @State var creative = plan.creative
@@ -34,7 +47,7 @@ struct Comparison: View {
                 Text("Before · Original").frame(maxWidth: .infinity)
                 Text("After · " + plan.style).frame(maxWidth: .infinity)
             }.font(.headline)
-            VideoPlayer(player: player).frame(minHeight: 180)
+            Playback().frame(minHeight: 180)
             ScrollView {
                 Text(plan.details).frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled).lineSpacing(3)

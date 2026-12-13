@@ -99,7 +99,10 @@ def review_grade(path, folder, report, start, args, styles):
                 {k: args.preset[k] for k in ("gamma", "contrast", "saturation")})
     while True:
         result = subprocess.run([viewer(True)], input=json.dumps(plan), text=True,
-                                stdout=subprocess.PIPE, check=True)
+                                stdout=subprocess.PIPE)
+        if result.returncode:
+            raise ValueError(f"Preview player exited with status {result.returncode}. "
+                             "Check Terminal diagnostics or retry without --preview in a new output directory.")
         if not result.stdout:
             return False
         change = json.loads(result.stdout)

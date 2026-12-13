@@ -71,12 +71,13 @@ In Resolve, apply the generated cube once to the matching original. It includes 
 
 ## Batch scene advisor
 
-For a folder of confirmed Rec.709 originals, start with a report. The optional second command generates per-clip grades in a separate new directory.
+For a folder of confirmed Rec.709 originals, start with a report. Run the timestamp line again before repeating a command. Existing output directories are protected. The optional second command generates per-clip grades in a separate new directory.
 
 ```sh
 grade=.agents/skills/technical-colorist/scripts/grade.py
-.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --advise --out reports/advice
-.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --recommend --out reports/recommended
+run="reports/color-$(date +%Y%m%d-%H%M%S)"
+.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --advise --out "$run/advice"
+.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --recommend --out "$run/recommended"
 ```
 
 Both commands work on a single file too. For confirmed Log, supply the matching input conversion as above. Advice measures the converted image before creative grading. Recognized profile conflicts fail that clip and processing continues. Check each row in batch.json, including failures. The process returns a nonzero status for any failures. Each report.json contains time-stamped sample measurements. Advice alone produces no LUTs, images or movies.

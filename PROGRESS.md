@@ -79,3 +79,7 @@ Full verify.sh passed, including synthetic batch isolation, gradual brightness c
 ## Batch grading walkthrough
 
 Added a seven-step guide to the main README covering profile inspection, advice, interactive adjustments, unattended batch grading and matching LUTs to Resolve clips. Checked the shell examples with zsh -n.
+
+## Grading preview launch fix
+
+Reproduced the SwiftUI VideoPlayer superclass crash with synthetic media. Using AVPlayerView directly links AVKit and restored visible playback in a self-closing Mac smoke test. Added a dependency check to verify.sh, a clearer preview exit error and timestamped batch examples. Full verification passed.

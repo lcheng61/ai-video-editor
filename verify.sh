@@ -43,6 +43,8 @@ PY
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/smart-trim/scripts/Review.swift -o "$work/review"
 echo "Review window compiled."
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/technical-colorist/scripts/Compare.swift -o "$work/compare"
+# Standalone SwiftUI playback requires a direct AVKit dependency at runtime.
+otool -L "$work/compare" | grep -F "/AVKit.framework/" >/dev/null || { echo "Comparison player missing AVKit" >&2; exit 1; }
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/technical-colorist/scripts/Scene.swift -o "$work/scene"
 for test in .agents/skills/*/scripts/test_*.py; do
     [[ -f "$test" ]] || continue
