@@ -5,12 +5,18 @@ import UniformTypeIdentifiers
 struct Plan: Codable {
     let movie, title, details, style, creative: String
     let styles: [String]
+    let error: String?
     let wb: Bool
     let adjustments: [String: Double]
 }
 
-let plan = try JSONDecoder().decode(Plan.self, from: FileHandle.standardInput.readDataToEndOfFile())
-let player = AVPlayer(url: URL(fileURLWithPath: plan.movie))
+func readPlan() -> Plan? {
+    guard let line = readLine() else { return nil }
+    return try? JSONDecoder().decode(Plan.self, from: Data(line.utf8))
+}
+
+let initial: Plan = { guard let plan = readPlan() else { exit(1) }; return plan }()
+let player = AVPlayer(url: URL(fileURLWithPath: initial.movie))
 let app = NSApplication.shared
 
 // Reference AVPlayerView directly so standalone swiftc builds link AVKit.
@@ -27,18 +33,38 @@ struct Playback: NSViewRepresentable {
 }
 
 struct Comparison: View {
-    @State var style = plan.style
-    @State var creative = plan.creative
-    @State var wb = plan.wb
+    @State var plan = initial
+    @State var busy = false
+    @State var style = initial.style
+    @State var creative = initial.creative
+    @State var wb = initial.wb
 
-    @State var custom = plan.style == "adjusted"
-    @State var values = plan.adjustments
+    @State var custom = initial.style == "adjusted"
+    @State var values = initial.adjustments
 
     func apply(_ look: String, clean: Bool = false) {
         let change: [String: Any] = ["style": look, "creative": clean ? "" : creative,
                                      "wb": clean ? false : wb, "adjustments": values]
-        FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: change))
-        app.terminate(nil)
+        guard !busy else { return }
+        busy = true
+        player.pause()
+        let message = try! JSONSerialization.data(withJSONObject: change) + Data([10])
+        DispatchQueue.global(qos: .userInitiated).async {
+            FileHandle.standardOutput.write(message)
+            guard let next = readPlan() else { exit(1) }
+            DispatchQueue.main.async {
+                busy = false
+                plan = next
+                guard next.error == nil else { return }
+                style = next.style
+                creative = next.creative
+                wb = next.wb
+                custom = next.style == "adjusted"
+                values = next.adjustments
+                player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: next.movie)))
+                player.play()
+            }
+        }
     }
 
     var body: some View {
@@ -48,6 +74,14 @@ struct Comparison: View {
                 Text("After · " + plan.style).frame(maxWidth: .infinity)
             }.font(.headline)
             Playback().frame(minHeight: 180)
+                .overlay {
+                    if busy {
+                        ProgressView("Updating preview…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+            if let error = plan.error {
+                Text(error).foregroundColor(.red).lineLimit(2)
+            }
             ScrollView {
                 Text(plan.details).frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled).lineSpacing(3)
@@ -84,7 +118,7 @@ struct Comparison: View {
             }
             Text("Selected creative LUT · " + (creative.isEmpty ? "None" : creative))
                 .font(.caption).lineLimit(1).truncationMode(.middle)
-        }.padding()
+        }.padding().disabled(busy)
     }
 }
 
@@ -93,7 +127,7 @@ let screen = NSScreen.main!.visibleFrame
 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1360, screen.width * 0.96),
     height: min(860, screen.height * 0.91)), styleMask: [.titled, .closable, .resizable, .miniaturizable],
     backing: .buffered, defer: false)
-window.title = plan.title
+window.title = initial.title
 window.isReleasedWhenClosed = false
 window.contentView = NSHostingView(rootView: Comparison())
 window.center()

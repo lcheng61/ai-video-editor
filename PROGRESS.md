@@ -83,3 +83,7 @@ Added a seven-step guide to the main README covering profile inspection, advice,
 ## Grading preview launch fix
 
 Reproduced the SwiftUI VideoPlayer superclass crash with synthetic media. Using AVPlayerView directly links AVKit and restored visible playback in a self-closing Mac smoke test. Added a dependency check to verify.sh, a clearer preview exit error and timestamped batch examples. Full verification passed.
+
+## In-place grading replay
+
+Apply & replay, recommendations and reset now update the active player for each clip. A progress overlay covers rendering. Failed LUT loads keep the prior comparison available. A synthetic Mac smoke test confirmed two replays in one window and the last applied grade in the report. Added automated coverage for the persistent session and invalid LUT recovery.

@@ -56,3 +56,29 @@ with tempfile.TemporaryDirectory() as tmp:
             assert read_cube(Path(item["output"])/"grade.cube").shape == (33, 33, 33, 3)
         assert x["gamma"] != y["gamma"]
     print("Scene advice, missing Vision, mixed profiles and per-clip LUTs passed")
+
+    # Simulate one window exchanging multiple requests with the renderer.
+    player = root / "player"
+    player.write_text(f"#!{sys.executable}\n" + """
+import json
+for expected, failed, style, lut in [
+    ("natural", False, "noir", ""),
+    ("noir", False, "natural", "missing.cube"),
+    ("noir", True, "warm_film", ""),
+    ("warm_film", False, None, ""),
+]:
+    plan = json.loads(input())
+    assert plan["style"] == expected and bool(plan["error"]) == failed
+    if style:
+        print(json.dumps(dict(style=style, wb=False, creative=lut)), flush=True)
+""")
+    player.chmod(0o700)
+    output = root / "review"
+    cli = ["grade", str(source/"a.mp4"), "--profile", "rec709", "--mode", "quick",
+           "--out", str(output), "--preview"]
+    with patch.object(sys, "argv", cli), patch("advisor.vision_tool", return_value=None), \
+            patch("grade.viewer", return_value=player) as launch, patch("builtins.print"):
+        assert grade.main() == 0
+        launch.assert_called_once_with(True)
+    assert json.loads((output/"report.json").read_text())["grade"]["style"] == "warm_film"
+    print("Single player replay and LUT error recovery passed")

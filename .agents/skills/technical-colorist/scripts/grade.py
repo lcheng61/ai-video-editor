@@ -90,37 +90,62 @@ def preview(path, folder, info, start, style):
     subprocess.run([viewer()], input=json.dumps(plan), text=True, check=True)
 
 
+def apply_change(change, args, styles, folder):
+    creative = Path(change["creative"]) if change["creative"] else None
+    if creative and creative.resolve() == (folder/"grade.cube").resolve():
+        raise ValueError("Choose a separate creative LUT")
+    updated = copy(args)
+    updated.creative = read_cube(creative) if creative else None
+    updated.creative_lut = creative
+    updated.style = change["style"]
+    if updated.style == "adjusted":
+        styles["adjusted"] = dict(change["adjustments"], auto_exposure=False)
+    updated.preset = styles[updated.style]
+    updated.auto_wb = change["wb"]
+    return updated
+
+
 def review_grade(path, folder, report, start, args, styles):
     motion(path, folder, start)
-    plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
-                details=report["description"], styles=list(styles), style=args.style,
-                creative=report["creative_lut"], wb=args.auto_wb,
-                adjustments=report["advice"]["adjustments"] if args.style != "adjusted" else
-                {k: args.preset[k] for k in ("gamma", "contrast", "saturation")})
-    while True:
-        result = subprocess.run([viewer(True)], input=json.dumps(plan), text=True,
-                                stdout=subprocess.PIPE)
-        if result.returncode:
-            raise ValueError(f"Preview player exited with status {result.returncode}. "
-                             "Check Terminal diagnostics or retry without --preview in a new output directory.")
-        if not result.stdout:
-            return False
-        change = json.loads(result.stdout)
-        creative = Path(change["creative"]) if change["creative"] else None
+    # Each line is one plan or one response. Keep the same player for this clip.
+    with tempfile.TemporaryDirectory(dir=folder) as tmp, subprocess.Popen(
+            [viewer(True)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as ui:
+        staging = Path(tmp)
+        error = None
         try:
-            if creative and creative.resolve() == (folder/"grade.cube").resolve():
-                raise ValueError("Choose a separate creative LUT")
-            args.creative = read_cube(creative) if creative else None
-        except (ValueError, OSError, IndexError) as error:
-            plan["details"] = f"Could not apply LUT · {error}\n" + report["description"]
-            continue
-        args.creative_lut = creative
-        args.style = change["style"]
-        if args.style == "adjusted":
-            styles["adjusted"] = dict(change["adjustments"], auto_exposure=False)
-        args.preset = styles[args.style]
-        args.auto_wb = change["wb"]
-        return True
+            while True:
+                plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
+                            details=report["description"], styles=list(styles), style=args.style,
+                            creative=report["creative_lut"], wb=args.auto_wb, error=error,
+                            adjustments=report["advice"]["adjustments"] if args.style != "adjusted" else
+                            {k: args.preset[k] for k in ("gamma", "contrast", "saturation")})
+                try:
+                    ui.stdin.write(json.dumps(plan) + "\n")
+                    ui.stdin.flush()
+                except BrokenPipeError:
+                    break
+                line = ui.stdout.readline()
+                if not line:
+                    break
+                try:
+                    updated = apply_change(json.loads(line), args, styles, folder)
+                    candidate = report.copy()
+                    render(path, staging, candidate, updated)
+                    motion(path, staging, start)
+                except (ValueError, OSError, IndexError, subprocess.SubprocessError, cv2.error) as exc:
+                    error = f"Could not apply grade · {exc}"
+                    continue
+                # Replace completed files without truncating the movie still open in AVKit.
+                for output in staging.iterdir():
+                    output.replace(folder/output.name)
+                report.update(candidate)
+                args = updated
+                error = None
+        finally:
+            ui.stdin.close()
+        if ui.wait():
+            raise ValueError(f"Preview player exited with status {ui.returncode}. "
+                             "Check Terminal diagnostics or retry without --preview in a new output directory.")
 
 
 def grade(path, folder, report, args):
@@ -144,10 +169,10 @@ def grade(path, folder, report, args):
         if args.recommend:
             args.style = "recommended"
             args.preset = styles[args.style]
-    while True:
-        start = render(path, folder, report, args)
-        if not args.preview or not review_grade(path, folder, report, start, args, styles):
-            return report["grade"]
+    start = render(path, folder, report, args)
+    if args.preview:
+        review_grade(path, folder, report, start, args, styles)
+    return report["grade"]
 
 
 def render(path, folder, report, args):
