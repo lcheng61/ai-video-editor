@@ -2,6 +2,8 @@
 
 Use `$video-quality` to prioritize clips for review. It checks exposure, detail, camera stability, focus consistency, flicker, noise and color balance. Framing cues flag possible distractions without penalizing creative composition.
 
+See the [quality upgrade and five-clip DJI field test](quality-upgrade.md) for scores from the original recordings and their LRF previews.
+
 ## Screen first, then verify
 
 Run these commands from the repository root after [setup](../../../README.md#install-on-macos). Replace the example paths. Each run needs a new output directory.

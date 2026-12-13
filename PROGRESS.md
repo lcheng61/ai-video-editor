@@ -61,3 +61,7 @@ The repository suite passed, including synthetic comparisons for jitter versus p
 ## Project and skill guides
 
 Reorganized the project README around installation, a first local run and a linked guide for each of the five skills. Each skill README covers inputs, commands, outputs and review limitations. Verified relative links and shell syntax across all six guides. The full verification suite and noninteractive examples for each skill passed with local synthetic footage.
+
+## Video Quality field test report
+
+Published a separate scoring upgrade guide with the five-clip DJI comparison, review timestamps, limitations and reproduction commands. Cross-checked the score tables against the saved original and LRF reports. The full verification suite passed.
