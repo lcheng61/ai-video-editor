@@ -9,6 +9,8 @@ import tempfile
 import numpy as np
 import cv2
 
+from copy import copy
+from details import describe
 from cube import read_cube, lookup
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "video-quality/scripts"))
@@ -36,18 +38,25 @@ def make_cube(convert, gain, gamma, preset, creative):
     z = (z - .5) * preset.get("contrast", 1) + .5
     luma = (z @ WEIGHTS)[..., None]
     z = np.clip(luma + preset.get("saturation", 1) * (z - luma), 0, 1)
+    tone = preset.get("tone")
+    if tone == "teal_orange":
+        z = np.clip(z + (luma - .5) * [.24, -.04, -.2], 0, 1)
+    elif tone:
+        tint = {"warm_film": [.05, .01, -.05], "cool_film": [-.05, .01, .05],
+                "sepia": [.11, .02, -.12]}[tone]
+        z = np.clip(z + 4 * luma * (1 - luma) * tint, 0, 1)
     if creative is not None:
         z = np.clip(lookup(z, creative), 0, 1)
     return z
 
 
 @lru_cache(maxsize=1)
-def viewer():
+def viewer(grading=False):
     import atexit
     folder = tempfile.TemporaryDirectory()
     atexit.register(folder.cleanup)
     executable = Path(folder.name) / "review"
-    subprocess.run(["swiftc", SKILLS / "smart-trim/scripts/Review.swift", "-o", executable],
+    subprocess.run(["swiftc", Path(__file__).with_name("Compare.swift") if grading else SKILLS / "smart-trim/scripts/Review.swift", "-o", executable],
                    check=True)
     return executable
 
@@ -58,10 +67,11 @@ def motion(path, folder, start):
     args[-2:-2] = ["-nostdin", "-ss", str(start)]
     graph = ("[0:V:0]trim=duration=6,setpts=PTS-STARTPTS,fps=24,"
              "scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2,"
-             "format=gbrp16le,split[base][copy];[base]format=yuv420p[left];"
-             "[copy]lut3d=file=grade.cube:interp=trilinear,format=yuv420p[right]")
-    args += ["-filter_complex", graph]
-    for label, name in [("[left]", "before"), ("[right]", "after")]:
+             "format=gbrp16le,split[base][copy];[base]format=yuv420p,split[left][a];"
+             "[copy]lut3d=file=grade.cube:interp=trilinear,format=yuv420p,split[right][b];"
+             "[a][b]hstack[pair]")
+    args += ["-y", "-filter_complex", graph]
+    for label, name in [("[left]", "before"), ("[right]", "after"), ("[pair]", "comparison")]:
         args += ["-map", label, "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                  "-an", name+".mp4"]
     subprocess.run(args, cwd=folder, check=True, stderr=subprocess.DEVNULL)
@@ -79,7 +89,45 @@ def preview(path, folder, info, start, style):
     subprocess.run([viewer()], input=json.dumps(plan), text=True, check=True)
 
 
+def review_grade(path, folder, report, start, args, styles):
+    motion(path, folder, start)
+    plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
+                details=report["description"], styles=list(styles), style=args.style,
+                creative=report["creative_lut"], wb=args.auto_wb)
+    while True:
+        result = subprocess.run([viewer(True)], input=json.dumps(plan), text=True,
+                                stdout=subprocess.PIPE, check=True)
+        if not result.stdout:
+            return False
+        change = json.loads(result.stdout)
+        creative = Path(change["creative"]) if change["creative"] else None
+        try:
+            if creative and creative.resolve() == (folder/"grade.cube").resolve():
+                raise ValueError("Choose a separate creative LUT")
+            args.creative = read_cube(creative) if creative else None
+        except (ValueError, OSError, IndexError) as error:
+            plan["details"] = f"Could not apply LUT · {error}\n" + report["description"]
+            continue
+        args.creative_lut = creative
+        args.style = change["style"]
+        args.preset = styles[args.style]
+        args.auto_wb = change["wb"]
+        return True
+
+
 def grade(path, folder, report, args):
+    args = copy(args)
+    styles = PRESETS.copy()
+    if args.preset_file:
+        args.style = "custom"
+        styles["custom"] = args.preset
+    while True:
+        start = render(path, folder, report, args)
+        if not args.preview or not review_grade(path, folder, report, start, args, styles):
+            return report["grade"]
+
+
+def render(path, folder, report, args):
     info = report["metadata"]
     duration = float(info.get("duration") or info["container"]["duration"])
     start = args.at if args.at is not None else max(0., duration/2 - 3)
@@ -102,17 +150,16 @@ def grade(path, folder, report, args):
                      ("preview", np.concatenate([before, after], axis=1))]:
         if not cv2.imwrite(str(folder / (label+".png")), np.uint8(np.clip(x[..., ::-1], 0, 1)*255)):
             raise ValueError("Could not save preview")
-    style = "custom" if args.preset_file else args.style
+    style = args.style
     camera_gamma = info.get("dji", {}).get("ColorGammaSxS")
-    summary = dict(profile=args.profile, style=style, gamma=round(gamma, 5),
-                   camera_gamma=camera_gamma, analyzed=path.name,
+    summary = dict(auto_wb=args.auto_wb, creative_lut=str(args.creative_lut or ""), profile=args.profile, style=style, gamma=round(gamma, 5),
+                   input_lut=str(args.input_lut or ""), camera_gamma=camera_gamma, analyzed=path.name,
                    rgb_gain=gain.round(5).tolist(), cached=hit)
     report.update(grade=summary, preset=args.preset, neutral_samples=data["count"],
                   input_conversion=args.conversion, creative_lut=str(args.creative_lut or ""),
                   preview_metrics=dict(before=measure(before), after=measure(after)))
-    if args.preview:
-        preview(path, folder, info, start, style)
-    return summary
+    report["description"] = describe(report, start if args.at is not None else duration/2)
+    return start
 
 
 def main():
@@ -131,11 +178,13 @@ def main():
     try:
         args.preset = json.loads(args.preset_file.read_text()) if args.preset_file else PRESETS[args.style]
         if not isinstance(args.preset, dict) or set(args.preset) - {
-                "contrast", "saturation", "auto_wb", "auto_exposure"}:
+                "contrast", "saturation", "auto_wb", "auto_exposure", "tone"}:
             p.error("Invalid preset keys")
+        if args.preset.get("tone") not in (None, "warm_film", "cool_film", "teal_orange", "sepia"):
+            p.error("Unknown tone")
         for key in ["contrast", "saturation"]:
             v = args.preset.get(key, 1)
-            if type(v) not in (int, float) or not .5 <= v <= 1.5:
+            if type(v) not in (int, float) or not (0 if key == "saturation" else .5) <= v <= 1.5:
                 p.error("Invalid contrast or saturation")
         if any(type(args.preset.get(k, True)) != bool for k in ("auto_wb", "auto_exposure")):
             p.error("Invalid preset switch")

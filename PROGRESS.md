@@ -65,3 +65,7 @@ Reorganized the project README around installation, a first local run and a link
 ## Video Quality field test report
 
 Published a separate scoring upgrade guide with the five-clip DJI comparison, review timestamps, limitations and reproduction commands. Cross-checked the score tables against the saved original and LRF reports. The full verification suite passed.
+
+## Side-by-side grading preview
+
+Technical Colorist now plays a synchronized left/right comparison with capture tags, conversion and creative LUT names, frame measurements, 16 looks and a local creative cube picker. Apply & replay regenerates the current clip’s grade. Inspector retains candidate review. The full verify.sh suite passed, including Swift compilation and synthetic portrait comparison. A simulated change to noir updated the report. Interactive Mac playback and real camera footage remain untested.

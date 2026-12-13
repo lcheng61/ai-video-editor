@@ -12,7 +12,7 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 | Find exposure, focus, noise, motion or color problems | [Video Quality](.agents/skills/video-quality/README.md) | Seven technical scores, framing cues and review times |
 | Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
 | Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
-| Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | A 33-point cube and local before/after previews |
+| Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | A 33-point cube, 16 looks, custom LUTs and synchronized side-by-side previews |
 
 ## Install on macOS
 

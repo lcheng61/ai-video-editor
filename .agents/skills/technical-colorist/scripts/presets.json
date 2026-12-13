@@ -1,1 +1,18 @@
-{"rec709":{"contrast":1,"saturation":1,"auto_exposure":false,"auto_wb":false},"natural":{"contrast":1,"saturation":1,"auto_exposure":true},"cinematic":{"contrast":1.05,"saturation":0.95,"auto_exposure":true},"travel_log":{"contrast":1.04,"saturation":1.08,"auto_exposure":true},"night":{"contrast":1.02,"saturation":0.95,"auto_exposure":false},"golden_hour":{"contrast":1.03,"saturation":1.04,"auto_exposure":false,"auto_wb":false}}
+{
+  "rec709": {"contrast": 1, "saturation": 1, "auto_exposure": false, "auto_wb": false},
+  "natural": {"contrast": 1, "saturation": 1, "auto_exposure": true},
+  "cinematic": {"contrast": 1.05, "saturation": 0.95, "auto_exposure": true},
+  "travel_log": {"contrast": 1.04, "saturation": 1.08, "auto_exposure": true},
+  "night": {"contrast": 1.02, "saturation": 0.95, "auto_exposure": false},
+  "golden_hour": {"contrast": 1.03, "saturation": 1.04, "auto_exposure": false, "auto_wb": false},
+  "vivid": {"contrast": 1.1, "saturation": 1.22, "auto_exposure": true},
+  "pastel": {"contrast": 0.87, "saturation": 0.77, "auto_exposure": true},
+  "matte": {"contrast": 0.82, "saturation": 0.94, "auto_exposure": true},
+  "bleach_bypass": {"contrast": 1.25, "saturation": 0.42, "auto_exposure": true},
+  "monochrome": {"contrast": 1.1, "saturation": 0, "auto_exposure": true},
+  "noir": {"contrast": 1.35, "saturation": 0, "auto_exposure": true},
+  "teal_orange": {"contrast": 1.09, "saturation": 1.06, "auto_exposure": true, "tone": "teal_orange"},
+  "warm_film": {"contrast": 1.06, "saturation": 0.91, "auto_exposure": true, "tone": "warm_film"},
+  "cool_film": {"contrast": 1.04, "saturation": 0.93, "auto_exposure": true, "tone": "cool_film"},
+  "sepia": {"contrast": 1.03, "saturation": 0, "auto_exposure": true, "tone": "sepia"}
+}

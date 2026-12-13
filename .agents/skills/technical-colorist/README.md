@@ -40,15 +40,28 @@ The command requires `--input-lut` for Log and rejects it for Rec.709. The optio
 | `travel_log` | 1.04 | 1.08 | Yes | Yes |
 | `night` | 1.02 | 0.95 | No | Yes |
 | `golden_hour` | 1.03 | 1.04 | No | No |
+| `vivid` | 1.10 | 1.22 | Yes | Yes |
+| `pastel` | 0.87 | 0.77 | Yes | Yes |
+| `matte` | 0.82 | 0.94 | Yes | Yes |
+| `bleach_bypass` | 1.25 | 0.42 | Yes | Yes |
+| `monochrome` | 1.10 | 0 | Yes | Yes |
+| `noir` | 1.35 | 0 | Yes | Yes |
+| `teal_orange` | 1.09 | 1.06 | Yes | Yes |
+| `warm_film` | 1.06 | 0.91 | Yes | Yes |
+| `cool_film` | 1.04 | 0.93 | Yes | Yes |
+| `sepia` | 1.03 | 0 | Yes | Yes |
+
+These original looks approximate common grading styles. No vendor LUTs are bundled. Use **Load creative LUT** or `--creative-lut "$HOME/LUTs/look.cube"` to supply your own. Select `rec709` to isolate its effect after any required conversion.
 
 The style name `travel_log` does not set the input profile. White balance is opt-in and needs enough candidate neutral pixels. Recorded Kelvin and tint describe camera settings. Do not reapply those settings as corrections.
 
-For a custom look, pass `--preset-file` with a JSON file containing one preset object from [presets.json](scripts/presets.json). Contrast and saturation must be between 0.5 and 1.5. The two automatic switches take JSON booleans.
+For a custom look, pass `--preset-file` with a JSON file containing one preset object from [presets.json](scripts/presets.json). Contrast accepts 0.5–1.5 and saturation accepts 0–1.5. Optional tone accepts teal_orange, warm_film, cool_film or sepia. The two automatic switches take JSON booleans.
 
 ## Review the result
 
 - Each clip produces `grade.cube`, `report.json`, `before.png`, `after.png` and `preview.png`. The report records gamma and RGB gains. The run also writes `batch.json`.
-- With `--preview`, the player compares matching silent excerpts up to six seconds long. These 24 fps previews fit within 960 × 960. Use `--at 15` to start at 15 seconds. **Done** closes playback. The two preview MP4s remain in the output folder.
+- With `--preview`, the player compares matching silent excerpts up to six seconds long. These 24 fps previews fit within 960 × 960. Use `--at 15` to start at 15 seconds. **Done** closes playback. The player uses comparison.mp4 for frame-locked left and right views. Both individual MP4s also remain. **Apply & replay** replaces this clip’s generated files and reopens playback. Done keeps the last applied settings.
+- The details show camera tags when available, the active LUT chain and changes at one sampled frame. Shadows and highlights use the 5th and 95th luma percentiles. These percentages describe encoded values. For Log they include the display conversion. RGB gains of one leave white balance unchanged.
 - The tool always samples originals, including when an LRF is available. Use `--mode quick`, `balanced` or `detailed` for 4, 12 or 30 samples, or `--samples N` for 1–100.
 - For a folder of MOV, MP4, M4V or MKV files, optionally add `--recursive`, `--prefix` or `--suffix`. Keep output folders outside the source tree so future recursive scans exclude previews.
 
