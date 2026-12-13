@@ -32,7 +32,10 @@ def frame(path, t):
 
 def measure(x):
     y = np.asarray(x, dtype=np.float32) @ WEIGHTS
-    return dict(median_luma=float(np.median(y)), p95_luma=float(np.percentile(y, 95)),
+    p05, median, p95 = np.percentile(y, [5, 50, 95])
+    saturation = cv2.cvtColor(np.asarray(x, dtype=np.float32), cv2.COLOR_RGB2HSV)[:, :, 1]
+    return dict(median_luma=float(median), p05_luma=float(p05), p95_luma=float(p95),
+                median_saturation=float(np.median(saturation)),
                 near_white_fraction=float(np.mean(y > .99)),
                 near_black_fraction=float(np.mean(y < .01)),
                 sharpness_proxy=float(cv2.Laplacian(y, cv2.CV_32F).var()))
@@ -62,7 +65,7 @@ def measurements(path, info, args, convert=lambda x: x, conversion="source"):
         raise ValueError("Use 1 to 100 samples")
     duration = float(info.get("duration") or info["container"]["duration"])
     times = np.linspace(0, max(0, duration-max(.25, 1/max(1, info["fps"]))), n)
-    return remember(ROOT / f"samples-{n}-{conversion}", path, [1, fingerprint(path)],
+    return remember(ROOT / f"samples-{n}-{conversion}", path, [2, fingerprint(path)],
                     lambda: collect(path, times, convert),
                     lambda d: len(d["samples"]) == n and len(d["neutral_sum"]) == 3
                     and 0 <= d["median"] <= 1 and d["count"] >= 0)

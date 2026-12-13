@@ -39,3 +39,9 @@ Two findings need review before integration. Inspect and quality produced identi
 Installed video-inspector, video-quality and technical-colorist alongside the analysis and trim skills. Inspector reads metadata only. Quality and grading share numeric summaries measured on autorotated frames without padding. The screening score counts samples without brightness or detail flags. Smart Trim shares the metadata reader and cache helper but retains its own motion analysis. The native player supports matched silent before/after grading excerpts. The local v0.2 source archive and results are excluded from Git.
 
 Fresh setup, all five skill validators, automated tests and a native synthetic playback check passed. Tests include rotated and portrait sources, 4K metadata, cache reuse and invalidation, six LUT presets, profile checks and simulated Log conversion. All five local DJI originals passed inspection, 12-sample screening, a second cached run, identity-LUT motion preview generation and SHA-256 integrity checks. Actual grading requires confirmation of recording profile. Resolve import and camera-specific Log conversion remain unverified.
+
+## Recording profile inspection
+
+Added optional camera metadata checks, cached brightness, saturation and contrast distributions, ordinal evidence ratings and temporary native comparisons with local candidate LUTs. Metadata-only inspection remains the default. Unknown DJI numeric fields are not assigned a mode. Confirmation is required before grading.
+
+All verification checks passed, including explicit and conflicting tags and synthetic candidate rendering with a stand-in for the window. All five originals returned unknown after 12 samples each. The Pocket 4P schema was present without a recognized recording mode tag. No camera conversion was applied. Official LUT downloads were unavailable during testing.

@@ -6,7 +6,7 @@ Local tools for inspecting, screening, grading and trimming DJI MOV and MP4 foot
 | --- | --- | --- |
 | [ai-video-editor](.agents/skills/ai-video-editor/SKILL.md) | Read metadata, detect cuts and measure blur, shake and exposure | FFmpeg, FFprobe, OpenCV, NumPy, PySceneDetect |
 | [smart-trim](.agents/skills/smart-trim/SKILL.md) | Suggest, review or apply lossless cuts to a clip or folder | ai-video-editor, plus Swift and AVKit for manual review |
-| [video-inspector](.agents/skills/video-inspector/SKILL.md) | Batch metadata and color tags without frame decoding | ai-video-editor |
+| [video-inspector](.agents/skills/video-inspector/SKILL.md) | Batch metadata and optional recording profile estimates | ai-video-editor, video-quality for sampling |
 | [video-quality](.agents/skills/video-quality/SKILL.md) | Sample brightness, clipping and sharpness with review flags | video-inspector and OpenCV |
 | [technical-colorist](.agents/skills/technical-colorist/SKILL.md) | Generate local LUTs and compare moving previews | video-quality and the Smart Trim player |
 
@@ -82,6 +82,16 @@ The three new commands support MP4, MOV, M4V and MKV. Optional `--prefix` and `-
 Quality and grading share 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. The quality score is the percentage of sampled timestamps with no flags. The screening thresholds flag median luma below 10% or above 90%, at least 20% near black, at least 5% near white, or normalized Laplacian variance below 0.0003. Near black and white use the bottom and top 1% of decoded luma. Check flagged times manually. No score guarantees focus or exposure throughout a clip.
 
 The ignored `.cache/video-analysis/` directory stores metadata and numeric summaries. A changed source, sample count or input conversion invalidates reuse. Grading still decodes its preview. Smart Trim measures consecutive frames separately and reuses the metadata cache.
+
+### Check an unknown recording profile
+
+```sh
+python3 "$skills/video-inspector/scripts/inspector.py" "$folder" --suffix _D --detect-profile --out reports/profiles
+```
+
+Default inspection remains metadata-only. The optional detector checks named camera mode tags and the DJI metadata schema, then samples brightness, HSV saturation and contrast (95th minus 5th percentile luma). Evidence scores run from 0 for unknown to 1 for visual cues, 2 for a recognized HDR transfer tag and 3 for an explicit mode label. These are ordinal ratings. Confirm the profile before grading. The detector never selects a LUT for you.
+
+For visual comparison, add `--compare-lut "/local/first.cube" --compare-lut "/local/second.cube"` to the inspector command with a new report directory. Each local cube is previewed against the original excerpt in the native player. Temporary videos are removed when the player exits. Use the camera manufacturer's matching conversion files. The software cannot distinguish D-Log variants from contrast alone.
 
 ### Compare a grade locally
 

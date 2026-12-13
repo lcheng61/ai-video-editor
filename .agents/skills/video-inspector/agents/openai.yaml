@@ -1,3 +1,3 @@
 interface:
   display_name: "Video Inspector"
-  short_description: "Read stream metadata and color tags without decoding frames"
+  short_description: "Inspect camera metadata and estimate color profiles locally"
