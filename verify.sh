@@ -43,6 +43,7 @@ PY
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/smart-trim/scripts/Review.swift -o "$work/review"
 echo "Review window compiled."
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/technical-colorist/scripts/Compare.swift -o "$work/compare"
+swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/technical-colorist/scripts/Scene.swift -o "$work/scene"
 for test in .agents/skills/*/scripts/test_*.py; do
     [[ -f "$test" ]] || continue
     python3 "$test" | tail -n 1

@@ -17,6 +17,7 @@ sys.path.insert(0, str(SKILLS / "video-quality/scripts"))
 from quality import measurements, frame, measure, WEIGHTS
 from library import batch, parser
 from metadata import command
+from advisor import analyze, explain
 
 PRESETS = json.loads(Path(__file__).with_name("presets.json").read_text())
 
@@ -93,7 +94,9 @@ def review_grade(path, folder, report, start, args, styles):
     motion(path, folder, start)
     plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
                 details=report["description"], styles=list(styles), style=args.style,
-                creative=report["creative_lut"], wb=args.auto_wb)
+                creative=report["creative_lut"], wb=args.auto_wb,
+                adjustments=report["advice"]["adjustments"] if args.style != "adjusted" else
+                {k: args.preset[k] for k in ("gamma", "contrast", "saturation")})
     while True:
         result = subprocess.run([viewer(True)], input=json.dumps(plan), text=True,
                                 stdout=subprocess.PIPE, check=True)
@@ -110,6 +113,8 @@ def review_grade(path, folder, report, start, args, styles):
             continue
         args.creative_lut = creative
         args.style = change["style"]
+        if args.style == "adjusted":
+            styles["adjusted"] = dict(change["adjustments"], auto_exposure=False)
         args.preset = styles[args.style]
         args.auto_wb = change["wb"]
         return True
@@ -121,6 +126,21 @@ def grade(path, folder, report, args):
     if args.preset_file:
         args.style = "custom"
         styles["custom"] = args.preset
+    args.data = None
+    if args.advise or args.recommend or args.preview:
+        def convert(x):
+            return x if args.camera is None else np.clip(lookup(x, args.camera), 0, 1)
+
+        args.data, advice = analyze(path, report["metadata"], args, convert)
+        report.update(advice=advice, samples=args.data["samples"], profile=args.profile,
+                      input_lut=str(args.input_lut or ""))
+        if args.advise:
+            report["description"] = explain(advice)
+            return dict(profile=args.profile, advice=advice)
+        styles["recommended"] = dict(advice["adjustments"], auto_exposure=False)
+        if args.recommend:
+            args.style = "recommended"
+            args.preset = styles[args.style]
     while True:
         start = render(path, folder, report, args)
         if not args.preview or not review_grade(path, folder, report, start, args, styles):
@@ -139,8 +159,12 @@ def render(path, folder, report, args):
             return x
         return np.clip(lookup(x, args.camera), 0, 1)
 
-    data, hit = measurements(path, info, args, convert, args.conversion)
+    if args.data is None:
+        data, hit = measurements(path, info, args, convert, args.conversion)
+    else:
+        data, hit = args.data, False
     gain, gamma = corrections(data, args.preset, args.auto_wb)
+    gamma = args.preset.get("gamma", gamma)
     cube = make_cube(convert, gain, gamma, args.preset, args.creative)
     np.savetxt(folder / "grade.cube", cube.reshape(-1, 3), fmt="%.7f",
                header='TITLE "Local technical grade"\nLUT_3D_SIZE 33', comments="")
@@ -159,6 +183,9 @@ def render(path, folder, report, args):
                   input_conversion=args.conversion, creative_lut=str(args.creative_lut or ""),
                   preview_metrics=dict(before=measure(before), after=measure(after)))
     report["description"] = describe(report, start if args.at is not None else duration/2)
+    if "advice" in report:
+        summary["advice"] = report["advice"]
+        report["description"] += "\n" + explain(report["advice"])
     return start
 
 
@@ -167,12 +194,20 @@ def main():
     p.add_argument("--profile", choices=["rec709", "log"], required=True)
     p.add_argument("--input-lut", type=Path)
     p.add_argument("--creative-lut", type=Path)
-    p.add_argument("--style", choices=PRESETS, default="natural")
+    p.add_argument("--style", choices=PRESETS)
     p.add_argument("--preset-file", type=Path)
     p.add_argument("--auto-wb", action="store_true")
     p.add_argument("--preview", action="store_true", help="Open local before/after playback")
     p.add_argument("--at", type=float, help="Start preview at this source second")
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--advise", action="store_true", help="Write clip and batch advice only")
+    modes.add_argument("--recommend", action="store_true", help="Generate one recommended grade per clip")
     args = p.parse_args()
+    if args.advise and (args.preview or args.auto_wb or args.at is not None):
+        p.error("Advice only cannot apply WB or preview a grade")
+    if (args.advise or args.recommend) and (args.style or args.preset_file or args.creative_lut):
+        p.error("Choose advice, recommended adjustments or a manual look")
+    args.style = args.style or "natural"
     if (args.profile == "log") != bool(args.input_lut):
         p.error("Only Log requires a verified camera conversion LUT")
     try:

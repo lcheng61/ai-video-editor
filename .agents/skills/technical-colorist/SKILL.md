@@ -1,6 +1,6 @@
 ---
 name: technical-colorist
-description: Generate a local 33-point color LUT, conservative exposure and optional white balance corrections, and native before/after video previews for a confirmed Rec.709 or Log profile.
+description: Analyze single clips or batches with Apple Vision and recommend per-clip grades. Generate a local 33-point color LUT, conservative exposure and optional white balance corrections, and native before/after video previews for a confirmed Rec.709 or Log profile.
 ---
 
 # Technical Colorist
@@ -20,3 +20,15 @@ python3 .agents/skills/technical-colorist/scripts/grade.py "/local/clip.MP4" --o
 ## DJI companions
 
 Always supply the MP4 original. The colorist samples that file even when an LRF exists. Check the original DJI ColorGammaSxS against the confirmed input profile and resolve any conflict with the user. Rec.709 needs no Log conversion. WhiteBalanceKelvin and WhiteBalanceTintCc describe camera settings, not corrections to apply a second time.
+
+## Scene advisor
+
+For analysis only, run from the repository root after confirming the input profile.
+
+```sh
+.venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "/local/clips" --profile rec709 --advise --out reports/advice
+```
+
+Read batch.json for per-clip advice and failures. Use each report.json for sample evidence. Report measured levels separately from tentative lighting, subject and white balance cues. Missing Vision or camera data is unknown. Check review_seconds before suggesting a static grade. Never guess ISO, skin color or direct sun. Apple Vision runs locally with the installed Swift toolchain. No LLM is required.
+
+Only when grading is requested use `--recommend` instead of `--advise` to write per-clip LUTs and stills. Automatic WB remains opt-in. Omit `--preview` for unattended batches. Preview includes advice and lets the user apply, reset or customize the current clip. No final videos are rendered.

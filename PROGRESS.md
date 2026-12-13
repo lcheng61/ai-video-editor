@@ -69,3 +69,9 @@ Published a separate scoring upgrade guide with the five-clip DJI comparison, re
 ## Side-by-side grading preview
 
 Technical Colorist now plays a synchronized left/right comparison with capture tags, conversion and creative LUT names, frame measurements, 16 looks and a local creative cube picker. Apply & replay regenerates the current clip’s grade. Inspector retains candidate review. The full verify.sh suite passed, including Swift compilation and synthetic portrait comparison. A simulated change to noir updated the report. Interactive Mac playback and real camera footage remain untested.
+
+## Batch scene advice
+
+Added Technical Colorist report-only and recommended grade modes with per-clip capture metadata, Vision scene and people cues, numerical recommendations, alternative looks and brightness review times. Preview supports applying, resetting and customizing suggestions. Vision failure leaves numerical measurements available. Adjusted the gradual brightness threshold to 20 percentage points after checking five local DJI originals. All 60 Vision samples completed. No originals were changed.
+
+Full verify.sh passed, including synthetic batch isolation, gradual brightness changes, profile conflicts, Vision fallback and Swift compilation. Simulated preview actions passed. Interactive playback remains unverified.

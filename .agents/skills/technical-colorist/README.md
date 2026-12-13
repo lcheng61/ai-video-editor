@@ -68,3 +68,21 @@ For a custom look, pass `--preset-file` with a JSON file containing one preset o
 In Resolve, apply the generated cube once to the matching original. It includes any input conversion. Avoid a second conversion in the color management workflow. Review scopes, skin tones and playback at source resolution. A static LUT cannot adapt to changes within a shot or recover clipped detail.
 
 [Agent instructions](SKILL.md) · [Grading tests](scripts/test_grade.py) · [Project guide](../../../README.md)
+
+## Batch scene advisor
+
+For a folder of confirmed Rec.709 originals, start with a report. The optional second command generates per-clip grades in a separate new directory.
+
+```sh
+grade=.agents/skills/technical-colorist/scripts/grade.py
+.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --advise --out reports/advice
+.venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --recommend --out reports/recommended
+```
+
+Both commands work on a single file too. For confirmed Log, supply the matching input conversion as above. Advice measures the converted image before creative grading. Recognized profile conflicts fail that clip and processing continues. Check each row in batch.json, including failures. The process returns a nonzero status for any failures. Each report.json contains time-stamped sample measurements. Advice alone produces no LUTs, images or movies.
+
+The advisor processes one clip at a time. Apple Vision checks downscaled samples in memory for people, faces and scene cues. Unavailable Vision results leave numerical analysis active. ISO, shutter and aperture come from explicit tags only. A lens designation does not establish the shooting aperture. Color casts are estimates from low-saturation midtones. Confirm them against a gray reference. Noise at sample resolution can miss fine grain.
+
+A suggested grade uses gamma between 0.96 and 1.04, contrast between 0.97 and 1 and saturation between 0.97 and 1.03. A brightness jump of 15 percentage points or a range of 20 points triggers review and keeps gamma at 1. Inspect nearby frames because composition changes can also affect brightness. Low light alone cannot establish night. Confidence is a heuristic for scene advice. Ranked looks are alternatives to the numerical grade.
+
+Use `--preview` for interactive review. **Apply recommendations** and **Reset to conversion only** clear creative LUT and Auto WB. **Customize** starts from suggested values and replaces the look with gamma, contrast and saturation controls. **Apply & replay** keeps the selected creative LUT and WB request. Changes affect only the current clip. Without preview, `--recommend --auto-wb` explicitly enables neutral-based WB for the batch.

@@ -6,6 +6,7 @@ struct Plan: Codable {
     let movie, title, details, style, creative: String
     let styles: [String]
     let wb: Bool
+    let adjustments: [String: Double]
 }
 
 let plan = try JSONDecoder().decode(Plan.self, from: FileHandle.standardInput.readDataToEndOfFile())
@@ -16,6 +17,16 @@ struct Comparison: View {
     @State var style = plan.style
     @State var creative = plan.creative
     @State var wb = plan.wb
+
+    @State var custom = plan.style == "adjusted"
+    @State var values = plan.adjustments
+
+    func apply(_ look: String, clean: Bool = false) {
+        let change: [String: Any] = ["style": look, "creative": clean ? "" : creative,
+                                     "wb": clean ? false : wb, "adjustments": values]
+        FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: change))
+        app.terminate(nil)
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -29,9 +40,24 @@ struct Comparison: View {
                     .textSelection(.enabled).lineSpacing(3)
             }.frame(height: 176)
             HStack {
+                Button("Apply recommendations") { apply("recommended", clean: true) }
+                Button("Reset to conversion only") { apply("rec709", clean: true) }
+                Toggle("Customize", isOn: $custom)
+                Text("Recommendations and reset clear creative LUT and Auto WB.").font(.caption)
+            }
+            if custom {
+                HStack {
+                    ForEach(["gamma", "contrast", "saturation"], id: \.self) { key in
+                        Text("\(key) \(values[key]!, specifier: "%.2f")")
+                        Slider(value: Binding(get: { values[key]! }, set: { values[key] = $0 }),
+                               in: 0.75...1.25, step: 0.01)
+                    }
+                }
+            }
+            HStack {
                 Picker("Look", selection: $style) {
                     ForEach(plan.styles, id: \.self) { Text($0) }
-                }.frame(width: 210)
+                }.frame(width: 210).disabled(custom)
                 Toggle("Auto WB", isOn: $wb)
                 Button("Load creative LUT…") {
                     let panel = NSOpenPanel()
@@ -40,11 +66,7 @@ struct Comparison: View {
                 }
                 Button("Clear LUT") { creative = "" }.disabled(creative.isEmpty)
                 Spacer()
-                Button("Apply & replay") {
-                    let change: [String: Any] = ["style": style, "creative": creative, "wb": wb]
-                    FileHandle.standardOutput.write(try! JSONSerialization.data(withJSONObject: change))
-                    app.terminate(nil)
-                }
+                Button("Apply & replay") { apply(custom ? "adjusted" : style) }
                 Button("Done") { app.terminate(nil) }
             }
             Text("Selected creative LUT · " + (creative.isEmpty ? "None" : creative))
