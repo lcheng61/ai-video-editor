@@ -1,0 +1,3 @@
+interface:
+  display_name: "AI Video Editor"
+  short_description: "Analyze local 4K footage for cuts, blur, shake and exposure"
