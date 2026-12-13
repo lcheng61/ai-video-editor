@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ai-video-editor/scripts"))
 from batch import Batch, cached, fingerprint
 from analyze import cv2, frames, measure, np
-from metadata import command, probe
+from metadata import command, probe, cached_probe
 
 
 def seconds(value):
@@ -158,7 +158,7 @@ def prepare(path, args, progress):
         return "existing output or linked directory"
     original = fingerprint(path)
     hit = False
-    info = probe(path)
+    info, _ = cached_probe(path)
     duration = float(info["duration"])
     fps = info["fps"]
     if fps < 2 or duration < args.minimum:

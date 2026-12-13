@@ -17,4 +17,5 @@ if [[ ! -x .venv/bin/python3 ]]; then
     "$interpreter" -m venv .venv
 fi
 .venv/bin/python3 -m pip install --disable-pip-version-check -q -r requirements.txt
+echo "Checking all five skills, FFmpeg color filters and native playback support…"
 exec ./verify.sh

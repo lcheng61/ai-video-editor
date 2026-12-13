@@ -16,7 +16,8 @@ def source():
 
 
 def command(tool, path, hardware=False):
-    args = [tool, "-v", "error", "-protocol_whitelist", "file", "-f", "mov"]
+    demuxer = "matroska" if Path(path).suffix.lower() == ".mkv" else "mov"
+    args = [tool, "-v", "error", "-protocol_whitelist", "file", "-f", demuxer]
     if hardware:
         args += ["-hwaccel", "videotoolbox"]
     return args + ["-i", path]
@@ -25,7 +26,7 @@ def command(tool, path, hardware=False):
 def probe(path):
     fields = ("stream=codec_name,profile,width,height,pix_fmt,avg_frame_rate,"
               "r_frame_rate,color_range,color_space,color_transfer,color_primaries,"
-              "duration,nb_frames:format=duration,size")
+              "duration,nb_frames:stream_side_data=rotation:format=duration,size")
     result = subprocess.run(command("ffprobe", path) + [
         "-select_streams", "V:0", "-show_entries", fields, "-of", "json"
     ], capture_output=True)
@@ -45,6 +46,13 @@ def probe(path):
                and 0 < fps <= 60)
     info["resolve_free"] = "likely" if typical else "check_import"
     return info
+
+
+def cached_probe(path):
+    from local_cache import ROOT, fingerprint, remember
+    path = Path(path).resolve()
+    return remember(ROOT / "metadata", path, [1, fingerprint(path)], lambda: probe(path),
+                    lambda m: all(m[k] > 0 for k in ("width", "height")))
 
 
 if __name__ == "__main__":

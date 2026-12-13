@@ -1,0 +1,3 @@
+interface:
+  display_name: "Technical Colorist"
+  short_description: "Create a local LUT and compare before and after playback"

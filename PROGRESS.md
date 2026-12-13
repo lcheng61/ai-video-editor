@@ -27,3 +27,15 @@ Both skill definitions validated. A fresh Python 3.12 environment and a repeat s
 Added live clip counts, batch progress, background scan percentages, a waiting panel, source dimensions, fps and verified export dimensions. One worker analyzes ahead while manual playback and approval remain sequential. Versioned local suggestions are shared across dry runs and reviews. Changed or unreadable entries trigger fresh analysis.
 
 Synthetic checks covered cache hits, invalidation, background ordering and 4K output. A native UI smoke test checked the waiting panel, live status and UHD labels. An initial timed close stalled, so the viewer now terminates explicitly on close. The subsequent Skip test exited successfully.
+
+## Local evaluation of codex-video-skills v0.2
+
+Copied and extracted the archive separately without installing or modifying the three skills. All skill definitions validated. Isolated synthetic tests passed for 4K Rec.709 inspection, sampling modes, blur discrimination, six 33³ LUTs loaded by FFmpeg, profile checks, a simulated conversion chain, batch filtering, failure isolation, original checksums and all three Streamlit AppTest workflows.
+
+Two findings need review before integration. Inspect and quality produced identical reports without automatic review flags. The 480×270 preview padding distorted portrait measurements. A uniform gray 9:16 clip measured 68.3% near-black with gamma 0.85 versus 1.15 for identical gray in 16:9. Exclude padding from measurements and grading. Real DJI Log conversion and Resolve import remain untested.
+
+## Five-skill integration
+
+Installed video-inspector, video-quality and technical-colorist alongside the analysis and trim skills. Inspector reads metadata only. Quality and grading share numeric summaries measured on autorotated frames without padding. The screening score counts samples without brightness or detail flags. Smart Trim shares the metadata reader and cache helper but retains its own motion analysis. The native player supports matched silent before/after grading excerpts. The local v0.2 source archive and results are excluded from Git.
+
+Fresh setup, all five skill validators, automated tests and a native synthetic playback check passed. Tests include rotated and portrait sources, 4K metadata, cache reuse and invalidation, six LUT presets, profile checks and simulated Log conversion. All five local DJI originals passed inspection, 12-sample screening, a second cached run, identity-LUT motion preview generation and SHA-256 integrity checks. Actual grading requires confirmation of recording profile. Resolve import and camera-specific Log conversion remain unverified.

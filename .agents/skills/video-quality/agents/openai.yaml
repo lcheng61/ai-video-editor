@@ -1,0 +1,3 @@
+interface:
+  display_name: "Video Quality"
+  short_description: "Score sampled exposure and detail with review timestamps"

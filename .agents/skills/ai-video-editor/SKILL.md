@@ -28,6 +28,6 @@ The second command includes metadata. It streams 640×360 analysis frames throug
 
 Treat resolve_free as a screening estimate. [Blackmagic’s Free edition description](https://www.blackmagicdesign.com/products/davinciresolve) covers most 8-bit formats through UHD 3840×2160 at 60 fps. Confirm import and playback locally for check_import, especially 10-bit or high-frame-rate recordings. Analysis requires no Studio features.
 
-Version 1 ends at analysis. Proxy generation, white balance, LUTs, clip selection, face privacy edits, music and Resolve timeline export remain future work. Preserve original 4K dimensions in any future final render and use only local models.
+Use video-inspector for batch metadata, video-quality for sampled review flags, and technical-colorist for LUTs and grading previews. Preserve original 4K dimensions in any future final render and use only local models.
 
 Run `python3 "$scripts/test_local.py"` for synthetic checks with FFmpeg libx264, FFprobe, OpenCV, NumPy and PySceneDetect 0.7.x.

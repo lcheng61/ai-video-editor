@@ -40,3 +40,9 @@ __pycache__/
 
 # Local numeric analysis results
 /.cache/smart-trim/
+
+# Shared measurements and local v0.2 source bundle
+/.cache/video-analysis/
+/codex-video-skills-v0.2.zip
+/codex-video-skills-v0.2/
+*.[cC][uU][bB][eE]

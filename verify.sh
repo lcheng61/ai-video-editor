@@ -12,13 +12,20 @@ ffmpeg -hide_banner -encoders 2>/dev/null | grep -w libx264 >/dev/null || {
     exit 1
 }
 ffprobe -version >/dev/null
+ffmpeg -hide_banner -filters 2>/dev/null | grep -w lut3d >/dev/null || {
+    echo "Native grading previews require FFmpeg with lut3d." >&2
+    exit 1
+}
+work=$(mktemp -d)
+export VIDEO_CACHE="$work/cache"
+trap 'rm -rf -- "$work"' EXIT
 python3 -m pip --no-cache-dir check
 python3 - <<'PY'
 from pathlib import Path
 import cv2, numpy, scenedetect, yaml
 
 skills = Path(".agents/skills")
-for name in ("ai-video-editor", "smart-trim"):
+for name in ("ai-video-editor", "smart-trim", "video-inspector", "video-quality", "technical-colorist"):
     if not (skills / name / "SKILL.md").is_file():
         raise SystemExit(f"Missing skill: {name}")
 for folder in sorted(skills.iterdir()):
@@ -33,8 +40,6 @@ for folder in sorted(skills.iterdir()):
         raise SystemExit(f"Invalid SKILL.md in {folder}")
 print(f"OpenCV {cv2.__version__}, NumPy {numpy.__version__}, PySceneDetect {scenedetect.__version__}")
 PY
-work=$(mktemp -d)
-trap 'rm -f "$work/review"; rmdir "$work"' EXIT
 swiftc -module-cache-path "$PWD/.venv/swift-module-cache" .agents/skills/smart-trim/scripts/Review.swift -o "$work/review"
 echo "Review window compiled."
 for test in .agents/skills/*/scripts/test_*.py; do

@@ -1,17 +1,20 @@
 # AI Video Editor
 
-Local tools for reviewing and trimming DJI MOV and MP4 footage on Apple Silicon. Each skill can run from Terminal or through a coding agent with access to this Mac. The end-to-end editor is planned.
+Local tools for inspecting, screening, grading and trimming DJI MOV and MP4 footage on Apple Silicon. Each skill can run from Terminal or through a coding agent with access to this Mac. The end-to-end editor is planned.
 
 | Skill | Use it for | Dependencies |
 | --- | --- | --- |
 | [ai-video-editor](.agents/skills/ai-video-editor/SKILL.md) | Read metadata, detect cuts and measure blur, shake and exposure | FFmpeg, FFprobe, OpenCV, NumPy, PySceneDetect |
 | [smart-trim](.agents/skills/smart-trim/SKILL.md) | Suggest, review or apply lossless cuts to a clip or folder | ai-video-editor, plus Swift and AVKit for manual review |
+| [video-inspector](.agents/skills/video-inspector/SKILL.md) | Batch metadata and color tags without frame decoding | ai-video-editor |
+| [video-quality](.agents/skills/video-quality/SKILL.md) | Sample brightness, clipping and sharpness with review flags | video-inspector and OpenCV |
+| [technical-colorist](.agents/skills/technical-colorist/SKILL.md) | Generate local LUTs and compare moving previews | video-quality and the Smart Trim player |
 
-Keep both skill directories together. Smart Trim imports the analysis helpers. Neither skill requires an AI subscription, a model download or a running Resolve session.
+Keep all five skill folders together. They share a Python environment, a metadata reader, local cache helpers and a native player. No cloud model, Streamlit server or running Resolve session is required.
 
 ## Install on macOS
 
-Use an Apple Silicon Mac with Homebrew, Python 3.12, FFmpeg including libx264 and the Xcode Command Line Tools. If needed, run `xcode-select --install` and finish the installer first. With Homebrew installed, run the following to install missing tools and clone the repository.
+Use an Apple Silicon Mac with Homebrew, Python 3.12, FFmpeg including libx264 and lut3d and the Xcode Command Line Tools. If needed, run `xcode-select --install` and finish the installer first. With Homebrew installed, run the following to install missing tools and clone the repository.
 
 ```sh
 brew install python@3.12 ffmpeg
@@ -62,6 +65,35 @@ python3 "$trim" --input "$folder" --mode auto
 ```
 
 Cuts round outward to keyframes. Stream copy preserves encoded video and resolution. Audio packet boundaries can vary slightly and camera telemetry may not survive. Existing outputs and inputs ending in `_trimmed` are skipped. Use a filesystem supporting hard links, such as APFS. Test playback in Resolve Free before relying on an unfamiliar recording format.
+
+## Inspect, screen and grade
+
+With the same activated environment, select a file or directory. Use a new output directory for each command.
+
+```sh
+skills=.agents/skills
+folder="$HOME/workplace/videos"
+python3 "$skills/video-inspector/scripts/inspector.py" "$folder" --suffix _D --out reports/inspect
+python3 "$skills/video-quality/scripts/quality.py" "$folder" --suffix _D --mode balanced --out reports/quality
+```
+
+The three new commands support MP4, MOV, M4V and MKV. Optional `--prefix` and `--suffix` match filename stems without regard to case. Use `--recursive` for subfolders. Each run writes batch.json and individual report.json files. Batch errors are recorded and processing continues. A nonzero exit status indicates a failure.
+
+Quality and grading share 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. The quality score is the percentage of sampled timestamps with no flags. The screening thresholds flag median luma below 10% or above 90%, at least 20% near black, at least 5% near white, or normalized Laplacian variance below 0.0003. Near black and white use the bottom and top 1% of decoded luma. Check flagged times manually. No score guarantees focus or exposure throughout a clip.
+
+The ignored `.cache/video-analysis/` directory stores metadata and numeric summaries. A changed source, sample count or input conversion invalidates reuse. Grading still decodes its preview. Smart Trim measures consecutive frames separately and reuses the metadata cache.
+
+### Compare a grade locally
+
+Confirm the camera profile first. BT.709 tags alone do not establish the DJI recording mode. For confirmed SDR Rec.709 footage only, run the following with a local clip.
+
+```sh
+python3 "$skills/technical-colorist/scripts/grade.py" "$clip" --profile rec709 --style natural --auto-wb --preview --out reports/grade
+```
+
+For Log, replace `--profile rec709` with `--profile log --input-lut "/local/camera.cube"` using the matching conversion. Use one confirmed profile per batch. See the [grading skill](.agents/skills/technical-colorist/SKILL.md) for presets and custom LUTs.
+
+Each grade writes a 33-point grade.cube, preview.png, before.png and after.png. With `--preview`, FFmpeg also writes two silent 24 fps excerpts up to six seconds long, scaled to fit 960 × 960. Switch Before and After in the Mac player. Use `--at 15` to start at 15 seconds. The viewer lists the source dimensions. Apply the LUT once to the original in Resolve and review scopes and playback before 4K export. No graded master is rendered.
 
 ## Use with a coding agent
 

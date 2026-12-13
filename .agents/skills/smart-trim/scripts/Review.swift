@@ -33,6 +33,7 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--loading" {
 }
 
 struct Plan: Decodable {
+    let graded: String?
     let index, total, width, height: Int
     let statusPath: String
     let cached: Bool
@@ -64,7 +65,7 @@ final class Timeline: NSView {
         bar(14, bounds.width-28, 18, .darkGray)
         bar(x(a), x(b)-x(a), 18, .systemTeal)
         bar(14, max(0,x(position)-14), 4, .white)
-        for p in [x(a)-12,x(b)] {
+        for p in [x(a)-12,x(b)] where plan.graded == nil {
             bar(p, 12, 36, .systemYellow)
             bar(p+5, 2, 16, .black)
         }
@@ -72,6 +73,7 @@ final class Timeline: NSView {
     }
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil).x
+        if plan.graded != nil { drag = 0; mouseDragged(with:event); return }
         let left = abs(p-x(a)+6), right = abs(p-x(b)-6)
         drag = min(left,right) > 10 ? 0 : (left < right ? 1 : 2)
         if drag == 0 { mouseDragged(with: event) }
@@ -106,7 +108,9 @@ final class Review: NSObject, NSWindowDelegate {
 
     func show() {
         window.delegate = self
-        window.title = "Smart Trim   •   " + URL(fileURLWithPath:plan.path).lastPathComponent
+        let grading = plan.graded != nil
+        window.title = grading ? "Grade Preview   •   " + plan.output
+                               : "Smart Trim   •   " + URL(fileURLWithPath:plan.path).lastPathComponent
         window.appearance = NSAppearance(named:.darkAqua)
         window.minSize = NSSize(width:760,height:550)
         window.isReleasedWhenClosed = false
@@ -127,7 +131,7 @@ final class Review: NSObject, NSWindowDelegate {
         let header = NSStackView()
         let clip = NSTextField(labelWithString: "Clip \(plan.index) of \(plan.total)")
         clip.font = .boldSystemFont(ofSize: 14)
-        header.addArrangedSubview(clip)
+        if !grading { header.addArrangedSubview(clip) }
         let uhd = [plan.width,plan.height].sorted() == [2160,3840] ? "4K UHD  " : ""
         let source = NSTextField(labelWithString:
             "\(uhd)\(plan.width) × \(plan.height)   •   \(String(format:"%.2f", plan.fps)) fps")
@@ -135,14 +139,15 @@ final class Review: NSObject, NSWindowDelegate {
         header.addArrangedSubview(source)
         if plan.cached { header.addArrangedSubview(NSTextField(labelWithString:"Cached")) }
         header.addArrangedSubview(NSView())
-        header.addArrangedSubview(analysisLabel(plan.statusPath))
+        if !grading { header.addArrangedSubview(analysisLabel(plan.statusPath)) }
+        else { header.addArrangedSubview(NSTextField(labelWithString:"Source dimensions • Preview only")) }
         row(header)
         let progress = NSProgressIndicator()
         progress.isIndeterminate = false
         progress.maxValue = Double(plan.total)
         progress.doubleValue = Double(plan.index)
         progress.controlSize = .small
-        row(progress)
+        if !grading { row(progress) }
         let movie = AVPlayerView()
         movie.player = player
         movie.controlsStyle = .none
@@ -153,10 +158,12 @@ final class Review: NSObject, NSWindowDelegate {
         row(status)
         row(line)
         line.heightAnchor.constraint(equalToConstant:48).isActive = true
-        line.changed = { [weak self] t in self?.seek(t, false, false) }
+        line.changed = { [weak self] t in self?.seek(t, grading && self?.after == true, false) }
         selection.font = .monospacedDigitSystemFont(ofSize:14,weight:.semibold)
-        row(selection)
-        row(NSTextField(labelWithString:"Drag yellow handles to keyframes. Click the track to scrub the original."))
+        if !grading {
+            row(selection)
+            row(NSTextField(labelWithString:"Drag yellow handles to keyframes. Click the track to scrub the original."))
+        }
         for text in [plan.head,plan.tail] {
             row(NSTextField(wrappingLabelWithString:text))
         }
@@ -169,18 +176,18 @@ final class Review: NSObject, NSWindowDelegate {
         _ = button("▶ Before",#selector(before))
         _ = button("▶ After",#selector(preview))
         button("Pause / Resume",#selector(toggle)).keyEquivalent = " "
-        _ = button("Reset",#selector(reset))
+        if !grading { _ = button("Reset",#selector(reset)) }
         controls.addArrangedSubview(NSView())
-        _ = button("Skip",#selector(skip))
+        _ = button(grading ? "Done" : "Skip",#selector(skip))
         save.title = "Approve & Save"
         save.bezelStyle = .rounded
         save.target = self
         save.action = #selector(approve)
         save.bezelColor = .systemBlue
         save.isEnabled = false
-        controls.addArrangedSubview(save)
+        if !grading { controls.addArrangedSubview(save) }
         row(controls)
-        row(NSTextField(labelWithString:"New file   •   " + plan.output))
+        if !grading { row(NSTextField(labelWithString:"New file   •   " + plan.output)) }
         player.allowsExternalPlayback = false
         observer = player.addPeriodicTimeObserver(forInterval:time(0.05), queue:.main) {
             [weak self] t in self?.update(t.seconds)
@@ -195,7 +202,7 @@ final class Review: NSObject, NSWindowDelegate {
         line.position = t
         line.needsDisplay = true
         status.stringValue = (after ? "AFTER    " : "BEFORE   ") + stamp(max(0,t-lower)) +
-            " / " + stamp(upper-lower) + "      Source   " + stamp(t)
+            " / " + stamp(upper-lower) + (plan.graded == nil ? "      Source   " + stamp(t) : "")
         selection.stringValue = "Keep   " + stamp(line.a) + "  →  " + stamp(line.b) +
             "      Duration   " + stamp(line.b-line.a)
         if player.currentItem?.status == .failed {
@@ -208,6 +215,10 @@ final class Review: NSObject, NSWindowDelegate {
         generation += 1
         let token = generation
         player.pause()
+        if let graded = plan.graded, trimmed != after {
+            let media = URL(fileURLWithPath: trimmed ? graded : plan.path)
+            player.replaceCurrentItem(with: AVPlayerItem(url: media))
+        }
         after = trimmed
         player.currentItem?.forwardPlaybackEndTime = time(upper)
         update(t)
@@ -225,7 +236,7 @@ final class Review: NSObject, NSWindowDelegate {
     @objc func reset() { line.a = plan.start; line.b = plan.end; preview() }
     @objc func skip() { window.close() }
     @objc func approve() {
-        guard save.isEnabled else { return }
+        guard plan.graded == nil, save.isEnabled else { return }
         result = "[\(line.a),\(line.b)]"
         window.close()
     }
