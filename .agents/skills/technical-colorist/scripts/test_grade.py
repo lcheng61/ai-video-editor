@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as temp:
     original = hashlib.sha256(clip.read_bytes()).digest()
     subprocess.run([sys.executable, SKILLS / "video-quality/scripts/quality.py", clip,
                     "--mode", "quick", "--out", root / "quality"], check=True, capture_output=True)
-    for options in [[], ["--profile", "log"], ["--profile", "rec709", "--input-lut", "x"]]:
+    for options in [["--profile", "log"], ["--profile", "rec709", "--input-lut", "x"]]:
         run(clip, root / "invalid", *options, ok=False)
     assert not (root / "invalid").exists()
     rec = ["--profile", "rec709", "--auto-wb"]

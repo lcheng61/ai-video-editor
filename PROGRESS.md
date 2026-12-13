@@ -87,3 +87,9 @@ Reproduced the SwiftUI VideoPlayer superclass crash with synthetic media. Using 
 ## In-place grading replay
 
 Apply & replay, recommendations and reset now update the active player for each clip. A progress overlay covers rendering. Failed LUT loads keep the prior comparison available. A synthetic Mac smoke test confirmed two replays in one window and the last applied grade in the report. Added automated coverage for the persistent session and invalid LUT recovery.
+
+## Automatic profile selection and camera LUT library
+
+Technical Colorist defaults to explicit recording metadata per clip and timestamped outputs. Mixed batches select Rec.709 or a model-specific registered D-Log, D-Log M or D-Log 2 conversion. Local cube copies are checked against their registration checksum. Missing or conflicting profiles and missing conversions produce individual errors. Manual profile and new output overrides remain available.
+
+Full verify.sh passed, including synthetic mixed profiles, altered cubes and output isolation. Metadata checks found five Rec.709 originals and three PP-041 D-Log originals. No matching vendor cube was available locally and DJI download pages returned 404. Real Log grading remains unverified.

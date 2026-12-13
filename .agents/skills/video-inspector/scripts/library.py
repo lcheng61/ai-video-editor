@@ -13,10 +13,10 @@ from local_cache import fingerprint
 from metadata import cached_probe
 
 
-def parser(description, sampling=False):
+def parser(description, sampling=False, require_out=True):
     p = argparse.ArgumentParser(description=description)
     p.add_argument("source", type=Path)
-    p.add_argument("--out", type=Path, required=True, help="New local directory")
+    p.add_argument("--out", type=Path, required=require_out, help="New local directory")
     p.add_argument("--recursive", action="store_true")
     p.add_argument("--prefix", default="")
     p.add_argument("--suffix", default="")

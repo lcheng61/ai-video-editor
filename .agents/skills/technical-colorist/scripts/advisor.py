@@ -15,6 +15,7 @@ from dimensions import spatial
 from metadata import command
 from quality import collect, MODES, WEIGHTS
 from recording import declared, normalized
+from lut_library import LOGS, resolve
 
 
 @lru_cache(maxsize=1)
@@ -44,16 +45,40 @@ def recognize(images):
     return [None] * len(images)
 
 
-def capture(path, info, profile):
+def capture(path, info, args):
     result = subprocess.run(command("ffprobe", path) + [
         "-select_streams", "V:0", "-show_entries", "format_tags:stream_tags", "-of", "json"],
         capture_output=True, check=True)
     raw = json.loads(result.stdout)
     groups = [raw.get("format", {}).get("tags", {})] + [s.get("tags", {}) for s in raw.get("streams", [])]
-    modes = set(declared(groups)) - {"unrecognized"}
-    allowed = {"Rec.709", "Normal"} if profile == "rec709" else {"D-Log", "D-Log M", "D-Log 2"}
-    if modes - allowed or len(modes) > 1 or info.get("color_transfer") in ("smpte2084", "arib-std-b67"):
-        raise ValueError("Recording profile conflict. Inspect separately before grading.")
+    modes = declared(groups)
+    models = {v.strip() for g in groups for k, v in g.items()
+              if normalized(k) in ("comdjicameracameramodel", "cameramodel") and v.strip()}
+    if info.get("dji", {}).get("CameraModel"):
+        models.add(info["dji"]["CameraModel"])
+    if len(models) > 1:
+        raise ValueError("Camera model conflict. Inspect this clip separately.")
+    model = next(iter(models), "")
+    mode = modes[0] if modes else None
+    transfer = info.get("color_transfer")
+    if transfer in ("smpte2084", "arib-std-b67") or "HLG" in modes:
+        raise ValueError(f"HDR input ({transfer}, {modes}) requires a separate HDR workflow.")
+    if len(modes) > 1:
+        raise ValueError(f"Recording profile conflict {modes}. Inspect camera metadata.")
+    if args.profile == "auto":
+        if mode in LOGS:
+            args.input_lut, args.camera = resolve(args.library, model, mode)
+            args.profile = "log"
+        elif mode in ("Rec.709", "Normal"):
+            args.profile = "rec709"
+        else:
+            raise ValueError("No recognized camera profile. Inspect the original and confirm "
+                             "--profile rec709 or --profile log --input-lut /path/to/file.cube.")
+    elif mode and mode != "unrecognized" and (mode in LOGS) != (args.profile == "log"):
+        raise ValueError(f"Recording profile conflict. Detected {model} {mode}, requested {args.profile}. "
+                         "Use --profile auto with registered Log conversions.")
+    args.recording_mode = mode
+    args.model = model
     tags = {normalized(k).removeprefix("comdjicamera"): v for g in groups for k, v in g.items()}
     values = {name: next((tags[k] for k in keys if k in tags), None) for name, keys in {
         "ISO": ("iso", "isospeedratings", "isospeed"), "shutter": ("shutterspeed", "exposuretime"),
@@ -63,8 +88,7 @@ def capture(path, info, profile):
     return values
 
 
-def analyze(path, info, args, convert):
-    settings = capture(path, info, args.profile)
+def analyze(path, info, args, convert, settings):
     n = args.samples if args.samples is not None else MODES[args.mode]
     if not 1 <= n <= 100:
         raise ValueError("Use 1 to 100 samples")

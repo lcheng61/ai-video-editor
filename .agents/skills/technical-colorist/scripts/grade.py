@@ -1,4 +1,5 @@
-"""Build a local 33-point LUT for a confirmed camera profile."""
+"""Build a local 33-point LUT using camera tags or a confirmed profile."""
+from datetime import datetime
 from functools import lru_cache
 import hashlib
 import json
@@ -17,7 +18,8 @@ sys.path.insert(0, str(SKILLS / "video-quality/scripts"))
 from quality import measurements, frame, measure, WEIGHTS
 from library import batch, parser
 from metadata import command
-from advisor import analyze, explain
+from advisor import analyze, explain, capture
+from lut_library import DEFAULT
 
 PRESETS = json.loads(Path(__file__).with_name("presets.json").read_text())
 
@@ -150,6 +152,11 @@ def review_grade(path, folder, report, start, args, styles):
 
 def grade(path, folder, report, args):
     args = copy(args)
+    settings = capture(path, report["metadata"], args)
+    args.conversion = hashlib.sha256(args.camera.tobytes()).hexdigest() if args.camera is not None else "source"
+    routing = dict(camera_model=args.model, recording_mode=args.recording_mode, profile=args.profile,
+                   input_lut=str(args.input_lut or ""), input_conversion=args.conversion)
+    report.update(routing)
     styles = PRESETS.copy()
     if args.preset_file:
         args.style = "custom"
@@ -159,12 +166,11 @@ def grade(path, folder, report, args):
         def convert(x):
             return x if args.camera is None else np.clip(lookup(x, args.camera), 0, 1)
 
-        args.data, advice = analyze(path, report["metadata"], args, convert)
-        report.update(advice=advice, samples=args.data["samples"], profile=args.profile,
-                      input_lut=str(args.input_lut or ""))
+        args.data, advice = analyze(path, report["metadata"], args, convert, settings)
+        report.update(advice=advice, samples=args.data["samples"])
         if args.advise:
             report["description"] = explain(advice)
-            return dict(profile=args.profile, advice=advice)
+            return dict(**routing, advice=advice)
         styles["recommended"] = dict(advice["adjustments"], auto_exposure=False)
         if args.recommend:
             args.style = "recommended"
@@ -172,6 +178,7 @@ def grade(path, folder, report, args):
     start = render(path, folder, report, args)
     if args.preview:
         review_grade(path, folder, report, start, args, styles)
+    report["grade"].update(routing)
     return report["grade"]
 
 
@@ -218,8 +225,9 @@ def render(path, folder, report, args):
 
 
 def main():
-    p = parser(__doc__, sampling=True)
-    p.add_argument("--profile", choices=["rec709", "log"], required=True)
+    p = parser(__doc__, sampling=True, require_out=False)
+    p.add_argument("--profile", choices=["auto", "rec709", "log"], default="auto")
+    p.add_argument("--library", type=Path, default=DEFAULT, help="Local camera conversion library")
     p.add_argument("--input-lut", type=Path)
     p.add_argument("--creative-lut", type=Path)
     p.add_argument("--style", choices=PRESETS)
@@ -237,7 +245,7 @@ def main():
         p.error("Choose advice, recommended adjustments or a manual look")
     args.style = args.style or "natural"
     if (args.profile == "log") != bool(args.input_lut):
-        p.error("Only Log requires a verified camera conversion LUT")
+        p.error("Use --input-lut only with --profile log. Auto mode uses the local LUT library.")
     try:
         args.preset = json.loads(args.preset_file.read_text()) if args.preset_file else PRESETS[args.style]
         if not isinstance(args.preset, dict) or set(args.preset) - {
@@ -252,10 +260,14 @@ def main():
         if any(type(args.preset.get(k, True)) != bool for k in ("auto_wb", "auto_exposure")):
             p.error("Invalid preset switch")
         args.camera = read_cube(args.input_lut) if args.input_lut else None
-        args.conversion = hashlib.sha256(args.camera.tobytes()).hexdigest() if args.input_lut else "source"
         args.creative = read_cube(args.creative_lut) if args.creative_lut else None
     except (ValueError, OSError, IndexError) as err:
         p.error(str(err))
+    if args.out is None:
+        args.out = Path("reports") / datetime.now().strftime("color-%Y%m%d-%H%M%S-%f")
+    elif args.out.exists() or args.out.is_symlink():
+        p.error(f"{args.out} already exists. Omit --out for a fresh timestamped directory.")
+    print(f"Output directory {args.out}", file=sys.stderr)
     return batch(args, grade)
 
 

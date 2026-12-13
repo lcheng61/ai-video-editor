@@ -1,11 +1,11 @@
 ---
 name: technical-colorist
-description: Analyze single clips or batches with Apple Vision and recommend per-clip grades. Generate a local 33-point color LUT, conservative exposure and optional white balance corrections, and native before/after video previews for a confirmed Rec.709 or Log profile.
+description: Analyze single clips or batches with Apple Vision and recommend per-clip grades. Generate a local 33-point color LUT, conservative exposure and optional white balance corrections, and native before/after video previews with automatic camera profiles and local LUT selection.
 ---
 
 # Technical Colorist
 
-Use the [repository environment](../../../README.md) with video-quality, video-inspector and ai-video-editor. SwiftUI and AVKit provide local comparison playback. Confirm the source profile with the user before grading. Never infer a Log variant from generic stream tags. Split mixed-profile batches. For confirmed SDR Rec.709 run from the checkout root with a file or directory and a new output directory.
+Use the [repository environment](../../../README.md) with video-quality, video-inspector and ai-video-editor. SwiftUI and AVKit provide local comparison playback. Default auto mode reads explicit recording tags per original, including mixed folders. Never infer a Log variant from generic stream tags. Ask for confirmation when tags are absent or ambiguous. Omit --out for a new timestamped reports directory. For confirmed SDR Rec.709 run from the checkout root with a file or directory and a new output directory.
 
 ```sh
 source .venv/bin/activate
@@ -23,12 +23,16 @@ Always supply the MP4 original. The colorist samples that file even when an LRF 
 
 ## Scene advisor
 
-For analysis only, run from the repository root after confirming the input profile.
+For analysis only, run from the repository root with automatic profile selection.
 
 ```sh
-.venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "/local/clips" --profile rec709 --advise --out reports/advice
+.venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "/local/clips" --advise
 ```
 
 Read batch.json for per-clip advice and failures. Use each report.json for sample evidence. Report measured levels separately from tentative lighting, subject and white balance cues. Missing Vision or camera data is unknown. Check review_seconds before suggesting a static grade. Never guess ISO, skin color or direct sun. Apple Vision runs locally with the installed Swift toolchain. No LLM is required.
 
 Only when grading is requested use `--recommend` instead of `--advise` to write per-clip LUTs and stills. Automatic WB remains opt-in. Omit `--preview` for unattended batches. Preview includes advice and lets the user apply, reset or customize the current clip. No final videos are rendered.
+
+## Camera library
+
+Register only a user-confirmed or manufacturer-verified camera-to-Rec.709 conversion. See [automatic profile setup](README.md#automatic-profiles-and-local-lut-library). Match camera model and exact recording mode. Never substitute another variant or register a creative grade. Report any failed rows in batch.json. Use explicit --profile log and --input-lut only for a confirmed single conversion.

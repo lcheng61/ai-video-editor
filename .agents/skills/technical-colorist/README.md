@@ -2,9 +2,35 @@
 
 Use `$technical-colorist` to build a 33-point 3D LUT from an original clip and compare the result in the native Mac player. The tool writes a LUT and preview files. It leaves the original unchanged.
 
+## Automatic profiles and local LUT library
+
+1. Run from the checkout root. The default `--profile auto` reads each original separately. Rec.709 and Normal skip input conversion. D-Log, D-Log M and D-Log 2 each require their own camera-specific conversion. Generic BT.709 stream tags alone cannot select a profile.
+
+   ```sh
+   grade=.agents/skills/technical-colorist/scripts/grade.py
+   .venv/bin/python3 "$grade" "$HOME/workplace/videos2" --suffix _D --advise
+   ```
+
+2. If a conversion is missing, check the model and mode in the error. Obtain the matching camera-to-Rec.709 3D cube from the manufacturer. For the Osmo Pocket 4P see [DJI’s supported LUT list](https://support.dji.com/help/content?customId=01700007105&lang=en&paperDocType=ARTICLE&re=US&spaceId=17). Replace the example path with the extracted file. Register once for each verified pairing.
+
+   ```sh
+   .venv/bin/python3 .agents/skills/technical-colorist/scripts/lut_library.py \
+     --model PP-041 --mode D-Log "/path/to/verified-camera.cube"
+   ```
+
+   The tool validates cube structure and copies the file into `~/LUTs/camera-conversions` with a SHA-256 checksum and a model/profile mapping. Registration records your choice. The checksum detects later changes and cannot certify the manufacturer or color science. Existing mappings are protected. Use `--library /path/to/library` on both commands for a separate collection.
+
+3. Run the batch. Add `--preview` for interactive grading.
+
+   ```sh
+   .venv/bin/python3 "$grade" "$HOME/workplace/videos2" --suffix _D --recommend
+   ```
+
+4. Open `batch.json` under the printed `reports/color-<timestamp>` directory. Each successful entry lists the detected recording mode, camera model and selected input LUT. Check errors for missing conversions, conflicts, HDR or unknown profiles. Other clips continue. Explicit `--out` paths must be new.
+
 ## Confirm the source profile
 
-Run [Video Inspector](../video-inspector/README.md) first. Check DJI ColorGammaSxS and confirm the recording profile. Generic BT.709 stream tags alone cannot identify the camera mode. Separate mixed-profile batches. If you cannot confirm the mode, compare candidate LUTs in the inspector before creating a grade.
+Run [Video Inspector](../video-inspector/README.md) first. Check DJI ColorGammaSxS and confirm the recording profile. Generic BT.709 stream tags alone cannot identify the camera mode. For a manual override, group clips by matching camera and source profile. If you cannot confirm the mode, compare candidate LUTs in the inspector before creating a grade.
 
 After [setup](../../../README.md#install-on-macos), run from the repository root. Replace the example paths and choose a new output directory for each run.
 
@@ -80,7 +106,7 @@ run="reports/color-$(date +%Y%m%d-%H%M%S)"
 .venv/bin/python3 "$grade" "$HOME/workplace/videos" --suffix _D --profile rec709 --recommend --out "$run/recommended"
 ```
 
-Both commands work on a single file too. For confirmed Log, supply the matching input conversion as above. Advice measures the converted image before creative grading. Recognized profile conflicts fail that clip and processing continues. Check each row in batch.json, including failures. The process returns a nonzero status for any failures. Each report.json contains time-stamped sample measurements. Advice alone produces no LUTs, images or movies.
+Both commands work on a single file too. For manual Log mode, supply the matching input conversion as above. Advice measures the converted image before creative grading. Recognized profile conflicts fail that clip and processing continues. Check each row in batch.json, including failures. The process returns a nonzero status for any failures. Each report.json contains time-stamped sample measurements. Advice alone produces no LUTs, images or movies.
 
 The advisor processes one clip at a time. Apple Vision checks downscaled samples in memory for people, faces and scene cues. Unavailable Vision results leave numerical analysis active. ISO, shutter and aperture come from explicit tags only. A lens designation does not establish the shooting aperture. Color casts are estimates from low-saturation midtones. Confirm them against a gray reference. Noise at sample resolution can miss fine grain.
 

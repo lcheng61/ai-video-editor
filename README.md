@@ -52,6 +52,16 @@ python3 "$skills/smart-trim/scripts/trim.py" --input "$folder" --mode manual
 
 Drag the yellow handles, replay the selection with **After**, then choose **Approve & Save** or **Skip**. Closing the window skips the current clip. Only explicit automatic mode bypasses individual approval.
 
+## Grade mixed camera profiles automatically
+
+After setup, run this from the checkout root. The grader creates a new timestamped report directory each time. For a report only, replace `--recommend` with `--advise`. Add `--preview` to review grades interactively.
+
+```sh
+.venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "$HOME/workplace/videos2" --suffix _D --recommend
+```
+
+Rec.709 clips need no conversion. For Log footage, [register the matching camera LUT once](.agents/skills/technical-colorist/README.md#automatic-profiles-and-local-lut-library). Auto mode selects the conversion per original. Review failures in `batch.json` for missing or conflicting profiles.
+
 ## Grade a batch step by step
 
 1. **Set up the run.** After [installing the tools](#install-on-macos), open Terminal at the repository root. Run these blocks in the same session. Change the folder as needed. The `_D` filter selects DJI originals whose filenames end in `_D` before the extension. Remove `--suffix _D` from every command for other naming schemes.
@@ -64,7 +74,7 @@ Drag the yellow handles, replay the selection with **After**, then choose **Appr
    echo "$run"
    ```
 
-2. **Confirm the recording profile.** Check the camera settings and the inspection reports. Continue with these examples only for confirmed SDR Rec.709 originals. Separate mixed profiles. For Log, follow the [camera LUT instructions](.agents/skills/technical-colorist/README.md#confirmed-log).
+2. **Confirm the recording profile.** Check the camera settings and the inspection reports. Continue with these examples only for confirmed SDR Rec.709 originals. For mixed profiles, use the automatic workflow above. For Log, follow the [camera LUT instructions](.agents/skills/technical-colorist/README.md#confirmed-log).
 
    ```sh
    python3 .agents/skills/video-inspector/scripts/inspector.py "$folder" --suffix _D --detect-profile --out "$run/inspect"
@@ -111,7 +121,7 @@ Pass an original or its folder to the tools. LRF files never become separate job
 
 - LRF screening is useful for speed. A lower frame rate or bit depth can hide defects. Use `--original` for closer review in the scene analyzer, inspector, quality checker and trimmer.
 - Smart Trim always uses original keyframes and copies original streams. Technical Colorist always measures the original. Use the original or a verified trim for final rendering.
-- Inspector, Quality and Colorist require a **new** `--out` directory. Their batch commands accept MOV, MP4, M4V and MKV. Use `--recursive` to include subfolders. The optional `--prefix` and `--suffix` filters match filename stems case-insensitively. For the example above, `--suffix _D` excludes previously trimmed copies.
+- Inspector and Quality require a **new** `--out` directory. Colorist creates one automatically when omitted. Their batch commands accept MOV, MP4, M4V and MKV. Use `--recursive` to include subfolders. The optional `--prefix` and `--suffix` filters match filename stems case-insensitively. For the example above, `--suffix _D` excludes previously trimmed copies.
 - Analysis caches in `.cache/video-analysis/` and `.cache/smart-trim/` hold metadata, measurements and suggestions. A change to the source invalidates its cached result. The trimmer never caches approval.
 
 ## Use a coding agent
