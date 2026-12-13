@@ -21,3 +21,9 @@ Manual mode uses a local Swift AppKit and AVKit player with before/after playbac
 Added repository setup, Python dependency ranges, shared agent instructions, a skill index and media ignore patterns. The verifier checks skill metadata, compiles the Swift reviewer and discovers standalone synthetic tests across skills. The Swift module cache lives inside the ignored virtual environment for sandboxed verification.
 
 Both skill definitions validated. A fresh Python 3.12 environment and a repeat setup passed local synthetic analysis and 4K trim checks on Apple Silicon. Other agent applications and other Macs have not been tested.
+
+## Batch review and analysis reuse
+
+Added live clip counts, batch progress, background scan percentages, a waiting panel, source dimensions, fps and verified export dimensions. One worker analyzes ahead while manual playback and approval remain sequential. Versioned local suggestions are shared across dry runs and reviews. Changed or unreadable entries trigger fresh analysis.
+
+Synthetic checks covered cache hits, invalidation, background ordering and 4K output. A native UI smoke test checked the waiting panel, live status and UHD labels. An initial timed close stalled, so the viewer now terminates explicitly on close. The subsequent Skip test exited successfully.

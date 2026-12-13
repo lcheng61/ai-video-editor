@@ -37,3 +37,6 @@ __pycache__/
 *.[mM]4[aA]
 *.[aA][aA][cC]
 *.[fF][lL][aA][cC]
+
+# Local numeric analysis results
+/.cache/smart-trim/

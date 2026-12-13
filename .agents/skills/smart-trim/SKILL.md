@@ -26,11 +26,15 @@ python3 "$trim" --input "/local/raw" --mode manual
 - **Manual** starts one native macOS review window per clip. Allow local UI access and use the installed Swift compiler and AVKit. The temporary player is compiled once per batch. Keep the process running for the user's decision. Never simulate approval or switch to auto on failure.
 - Before plays the original. After replays the selected range in the same player. Drag yellow start and end handles to keyframes, click or drag the track to scrub the original, and use Reset to restore the suggestion. The two reasons describe the initial recommendation only. Interpret them as possible defects. Changes to the handles update the selected range and duration.
 - Only the user's **Approve & Save** click authorizes export of the current selection in manual mode. Skip or window close declines that clip. An unchanged selection cannot be saved. On playback failure, skip and report the problem.
-- **Auto** uses `--mode auto` for the agreed inputs only. It skips playback and individual prompts. Without a mode Terminal asks first. No files are written with `--dry-run`.
+- **Auto** uses `--mode auto` for the agreed inputs only. It skips playback and individual prompts. Without a mode Terminal asks first. A dry run never writes media. It can populate the local suggestion cache.
 
 ## Interpret results
 
-The script processes direct MOV/MP4 children sequentially. Smart mode compares half-second windows against the clip's typical sharpness and checks severe clipping and translation jitter. Only consecutive poor windows touching an edge qualify, up to five seconds or one quarter per side, whichever is smaller. Intentional fades, camera moves or defocus can fool detection. Smart detection skips uncertain frame rates. Manual review permits adjusting a clip even if no defect was detected.
+The viewer shows clip position, source resolution and frame rate. One worker analyzes upcoming clips while the user reviews in order. A waiting panel shows progress if the next analysis is unfinished. Analysis complete means that scanning finished. Wait for the final JSON record with completed, exports and errors before reporting batch completion. Report verified_resolution for saved clips.
+
+Smart suggestions persist in the ignored .cache/smart-trim directory. Reuse requires matching source identity, size, timestamps, timing and cache version. Cache entries never include frames, audio or user approval. Keyframes and output properties are checked separately.
+
+The script handles direct MOV/MP4 children. Smart mode compares half-second windows against the clip's typical sharpness and checks severe clipping and translation jitter. Only consecutive poor windows touching an edge qualify, up to five seconds or one quarter per side, whichever is smaller. Intentional fades, camera moves or defocus can fool detection. Smart detection skips uncertain frame rates. Manual review permits adjusting a clip even if no defect was detected.
 
 Cuts round outward to keyframes to preserve requested content. Compare requested and proposed times before approval. FFmpeg copies primary video and audio to a sibling such as `DJI_0001_trimmed.MP4`. Existing outputs and inputs ending in `_trimmed` are skipped. Output requires a filesystem supporting hard links. Video codec, dimensions, pixel format and duration are checked. Audio packet boundaries can differ slightly. DJI telemetry and auxiliary tracks are not guaranteed. Verify uncertain codecs locally in Resolve Free. No Studio API is used.
 

@@ -1,7 +1,41 @@
 import Cocoa
 import AVKit
 
+func analysisLabel(_ path: String) -> NSTextField {
+    let label = NSTextField(labelWithString: "Preparing analysis…")
+    label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+    label.setContentCompressionResistancePriority(.required, for: .horizontal)
+    let timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { _ in
+        if let text = try? String(contentsOfFile: path, encoding: .utf8), !text.isEmpty {
+            label.stringValue = text
+        }
+    }
+    timer.fire()
+    return label
+}
+
+// Show progress even between clips when review catches up with analysis.
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--loading" {
+    let loadingApp = NSApplication.shared
+    loadingApp.setActivationPolicy(.regular)
+    let panel = NSWindow(contentRect: NSRect(x:0,y:0,width:420,height:72),
+                         styleMask: [.titled], backing: .buffered, defer: false)
+    panel.title = "Smart Trim   •   Preparing review"
+    let label = analysisLabel(CommandLine.arguments[2])
+    label.frame = NSRect(x:16,y:24,width:388,height:24)
+    label.alignment = .center
+    panel.contentView?.addSubview(label)
+    panel.center()
+    panel.makeKeyAndOrderFront(nil)
+    loadingApp.activate(ignoringOtherApps:true)
+    loadingApp.run()
+    exit(0)
+}
+
 struct Plan: Decodable {
+    let index, total, width, height: Int
+    let statusPath: String
+    let cached: Bool
     let path, output, head, tail: String
     let start, end, duration, fps: Double
     let points: [Double]
@@ -90,6 +124,25 @@ final class Review: NSObject, NSWindowDelegate {
             stack.addArrangedSubview(v)
             v.widthAnchor.constraint(equalTo:stack.widthAnchor).isActive = true
         }
+        let header = NSStackView()
+        let clip = NSTextField(labelWithString: "Clip \(plan.index) of \(plan.total)")
+        clip.font = .boldSystemFont(ofSize: 14)
+        header.addArrangedSubview(clip)
+        let uhd = [plan.width,plan.height].sorted() == [2160,3840] ? "4K UHD  " : ""
+        let source = NSTextField(labelWithString:
+            "\(uhd)\(plan.width) × \(plan.height)   •   \(String(format:"%.2f", plan.fps)) fps")
+        source.textColor = .systemTeal
+        header.addArrangedSubview(source)
+        if plan.cached { header.addArrangedSubview(NSTextField(labelWithString:"Cached")) }
+        header.addArrangedSubview(NSView())
+        header.addArrangedSubview(analysisLabel(plan.statusPath))
+        row(header)
+        let progress = NSProgressIndicator()
+        progress.isIndeterminate = false
+        progress.maxValue = Double(plan.total)
+        progress.doubleValue = Double(plan.index)
+        progress.controlSize = .small
+        row(progress)
         let movie = AVPlayerView()
         movie.player = player
         movie.controlsStyle = .none
@@ -178,7 +231,8 @@ final class Review: NSObject, NSWindowDelegate {
     }
     func windowWillClose(_ notification:Notification) {
         player.pause()
-        NSApp.stop(nil)
+        if !result.isEmpty { print(result) }
+        NSApp.terminate(nil)
     }
 }
 let app = NSApplication.shared
@@ -186,4 +240,3 @@ app.setActivationPolicy(.regular)
 let review = Review()
 review.show()
 app.run()
-if !review.result.isEmpty { print(review.result) }

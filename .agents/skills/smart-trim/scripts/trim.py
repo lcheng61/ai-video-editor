@@ -13,6 +13,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ai-video-editor/scripts"))
+from batch import Batch, cached, fingerprint
 from analyze import cv2, frames, measure, np
 from metadata import command, probe
 
@@ -45,8 +46,11 @@ def windows(path, fps):
         yield start / fps, i / fps, values, i - start
 
 
-def smart(path, fps, duration):
-    rows = list(windows(path, fps))
+def smart(path, fps, duration, progress):
+    rows = []
+    for row in windows(path, fps):
+        rows.append(row)
+        progress(min(99, int(100 * row[1] / duration)))
     if abs(rows[-1][1] - duration) > 1 / fps:
         raise ValueError("Inconsistent timing")
     reference = np.median([v[0] / n for _, _, v, n in rows])
@@ -108,9 +112,9 @@ def viewer():
     return executable
 
 
-def review(path, dest, start, end, duration, fps, keys, reasons):
+def review(path, dest, start, end, duration, fps, keys, reasons, batch):
     points = sorted({0., duration, *(k for k in keys if 0 < k < duration)})
-    plan = dict(path=str(path), output=dest.name, start=start, end=end, duration=duration,
+    plan = dict(**batch, path=str(path), output=dest.name, start=start, end=end, duration=duration,
                 fps=fps, points=points,
                 head=f"Start suggestion   −{start:.3f}s   •   {reasons[0]}",
                 tail=f"End suggestion   −{duration-end:.3f}s   •   {reasons[1]}")
@@ -148,24 +152,40 @@ def report(**data):
     print(json.dumps(data, separators=(",", ":")), flush=True)
 
 
-def process(path, args):
+def prepare(path, args, progress):
     dest = path.with_name(path.stem + "_trimmed" + path.suffix)
     if dest.parent.is_symlink() or dest.exists() or dest.is_symlink():
-        return report(skip="existing output or linked directory")
-    original = path.stat()
+        return "existing output or linked directory"
+    original = fingerprint(path)
+    hit = False
     info = probe(path)
     duration = float(info["duration"])
     fps = info["fps"]
     if fps < 2 or duration < args.minimum:
-        return report(skip="short or unknown rate")
+        return "short or unknown rate"
     if args.begin is not None:
         a, b, reasons = args.begin, args.until, ["requested range"] * 2
     elif args.start is not None or args.end is not None:
         a, b, reasons = args.start or 0, duration - (args.end or 0), ["requested fixed trim"] * 2
     else:
         if info["r_frame_rate"] != info["avg_frame_rate"]:
-            return report(skip="variable or uncertain frame rate")
-        a, b, reasons = smart(path, fps, duration)
+            return "variable or uncertain frame rate"
+        (a, b, reasons), hit = cached(
+            path, original, duration, fps, lambda: smart(path, fps, duration, progress))
+    return dest, original, info, a, b, reasons, hit
+
+
+def process(path, args, prepared, index, batch):
+    if isinstance(prepared, str):
+        return report(skip=prepared)
+    dest, original, info, a, b, reasons, hit = prepared
+    if original != fingerprint(path):
+        raise ValueError("Source changed since analysis")
+    duration = float(info["duration"])
+    fps = info["fps"]
+    display = dict(index=index, total=batch.total, statusPath=str(batch.status),
+                   width=info["width"], height=info["height"], cached=hit)
+    report(resolution=[info["width"], info["height"]], cached=hit)
     manual = args.mode == "manual" and not args.dry_run
     if not 0 <= a < b <= duration or (not manual and a == 0 and b == duration):
         return report(skip="invalid or unchanged")
@@ -179,18 +199,17 @@ def process(path, args):
     if args.dry_run:
         return
     if manual:
-        choice = review(path, dest, start, end, duration, fps, keys, reasons)
+        choice = review(path, dest, start, end, duration, fps, keys, reasons, display)
         if choice is None:
             return report(skip="declined")
         start, end = choice
         report(approved=[start, end])
-    current = path.stat()
-    if any(getattr(original, k) != getattr(current, k)
-           for k in ("st_dev", "st_ino", "st_size", "st_mtime_ns")):
+    if original != fingerprint(path):
         raise ValueError("Source changed")
     count = keys[end] - keys.get(start, 0) if end < duration else None
     actual = export(path, dest, info, start, end, count)
-    report(saved=str(dest), video_seconds=actual)
+    report(saved=str(dest), video_seconds=actual, verified_resolution=[info["width"], info["height"]])
+    return True
 
 
 def main():
@@ -217,15 +236,25 @@ def main():
              and not f.is_symlink() and f.is_file()]
     if not files:
         p.error("No local MOV or MP4 files")
-    failed = False
-    for path in files:
-        report(file=path.name)
+    loading = viewer if args.mode == "manual" and not args.dry_run else None
+    errors = saved = 0
+    with tempfile.TemporaryDirectory() as folder:
+        batch = Batch(files, lambda path, update: prepare(path, args, update),
+                      Path(folder) / "progress")
         try:
-            process(path, args)
-        except (SystemExit, OSError, subprocess.SubprocessError, ValueError, KeyError) as err:
-            report(error=str(err) if isinstance(err, (SystemExit, ValueError)) else type(err).__name__)
-            failed = True
-    return int(failed)
+            for i, path in enumerate(files, 1):
+                report(file=path.name, index=i, total=len(files))
+                try:
+                    prepared = batch.result(i, loading)
+                    if process(path, args, prepared, i, batch):
+                        saved += 1
+                except (SystemExit, OSError, subprocess.SubprocessError, ValueError, KeyError) as err:
+                    report(error=str(err) if isinstance(err, (SystemExit, ValueError)) else type(err).__name__)
+                    errors += 1
+        finally:
+            batch.close()
+    report(completed=len(files), exports=saved, errors=errors)
+    return int(bool(errors))
 
 
 if __name__ == "__main__":

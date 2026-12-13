@@ -47,6 +47,10 @@ These commands return JSON metadata and measurements. A dry run writes no video.
 python3 "$trim" --input "$folder" --mode manual
 ```
 
+The viewer shows the clip number, batch bar, source dimensions and frame rate. A single background worker scans upcoming clips in order. If review catches up, a progress panel shows the current analysis percentage. The final JSON summary reports processed files, exports and errors. Each successful save reports verified output dimensions.
+
+Dry runs and reviews share suggestions in `.cache/smart-trim/`. The cache contains file fingerprints, suggested ranges and reasons only. Changed files are reanalyzed. A cache hit skips frame analysis and still requires approval in manual mode.
+
 Use Before and After in the same window. Drag the yellow handles to adjust keyframe boundaries. Click **Approve & Save** to create a copy alongside the original, such as `DJI_0001_trimmed.MP4`. Skip or close to decline that clip. For fixed cuts, append `--start 3 --end 5` to remove seconds from both ends. To keep a specific range, append `--from 00:15 --to 01:30` instead.
 
 ### Apply automatically
