@@ -1,0 +1,3 @@
+interface:
+  display_name: "Smart Trim"
+  short_description: "Review or automatically trim local DJI video clips"
