@@ -15,3 +15,9 @@ Skill validation, analysis regression tests and synthetic UHD tests passed inclu
 ## Single-window trim review
 
 Manual mode uses a local Swift AppKit and AVKit player with before/after playback, scrubbing, keyframe handles, separate edge explanations and explicit save. Both modes now write a sibling _trimmed file and skip existing outputs. Native compilation and synthetic 4K checks passed for adjusted export, cancellation, audio duration, repeat runs and source integrity. Interactive controls require user review on the Mac.
+
+## Portable skill setup
+
+Added repository setup, Python dependency ranges, shared agent instructions, a skill index and media ignore patterns. The verifier checks skill metadata, compiles the Swift reviewer and discovers standalone synthetic tests across skills. The Swift module cache lives inside the ignored virtual environment for sandboxed verification.
+
+Both skill definitions validated. A fresh Python 3.12 environment and a repeat setup passed local synthetic analysis and 4K trim checks on Apple Silicon. Other agent applications and other Macs have not been tested.

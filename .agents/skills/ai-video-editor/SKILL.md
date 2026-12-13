@@ -5,7 +5,9 @@ description: Analyze local DJI Pocket 4 Pro 4K MOV or MP4 footage before editing
 
 # Local footage analysis
 
-Keep all media on this Mac. Never send video, frames, thumbnails or audio to Codex, cloud services or remote tools. Use only compact JSON metadata and numerical results. Keep originals read-only. Do not request visual previews or print raw tool logs.
+Input is one local MOV or MP4. Output is one JSON object on stdout. This skill never exports video. For editing the edges of a clip, use the sibling smart-trim skill. Run from the checkout containing this file. If .venv is missing, follow the [repository setup](../../../README.md).
+
+Keep all media on this Mac. Never send video, frames, thumbnails or audio to any AI agent, cloud services or remote tools. Use only compact JSON metadata and numerical results. Keep originals read-only. Do not request visual previews or print raw tool logs.
 
 From the repository root use the existing virtual environment and run only the needed command. Process one clip at a time on the 16 GB M5 Air.
 

@@ -5,6 +5,8 @@ description: Trim local DJI MOV or MP4 clips or folders without re-encoding. Use
 
 # Smart trim
 
+Input is one local MOV or MP4 or a folder. This skill imports the sibling ai-video-editor scripts. Output is a stream of JSON records with one record per line. A successful export also produces a separate video file. Run from the checkout containing this file. If .venv is missing, follow the [repository setup](../../../README.md).
+
 Keep footage, frames, audio and previews on the Mac. Never upload media or use remote playback tools. Return only compact numerical results, filenames and decisions. Work on user-selected local inputs only. Preserve originals.
 
 ## Decide before running
