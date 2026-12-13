@@ -51,3 +51,9 @@ All verification checks passed, including explicit and conflicting tags and synt
 Added same-stem MP4/LRF pairing with timing, geometry, frame-rate and camera metadata checks. The inspector now recognizes DJI ColorGammaSxS and reports white balance, tint, camera model and lens without collecting serial numbers in reports. Preliminary scans and manual playback can use matched LRFs. Original-only verification, auto trimming, grading and export remain available independently of LRFs.
 
 All five local pairs matched and reported Rec.709 from the camera tag. The quality run reused all five preview summaries. A scene scan mapped the first clip to the original 619 frames. Synthetic checks covered mismatch, corruption, bypass, correct export resolution and frame rate, and grading source. A local synthetic AVKit test switched from preview to original and back. Full verification passed.
+
+## Multidimensional video quality
+
+Video Quality now samples short consecutive bursts, reports exposure, detail, stability, focus variation, flicker, noise and neutral-color balance, and adds advisory framing metrics. The weighted technical score includes per-dimension coverage. Reports preserve the previous clean sample percentage and list review times. Scores are screening heuristics on reduced frames.
+
+The repository suite passed, including synthetic comparisons for jitter versus panning, flicker versus fades, focus changes, noise, color shifts, frame edges, missing evidence and caching. Detailed runs on five original/LRF pairs and a cached original repeat succeeded. Original inspection flagged one possible color cast. No corrections were applied.

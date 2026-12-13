@@ -7,7 +7,7 @@ Local tools for inspecting, screening, grading and trimming DJI MOV and MP4 foot
 | [ai-video-editor](.agents/skills/ai-video-editor/SKILL.md) | Read metadata, detect cuts and measure blur, shake and exposure | FFmpeg, FFprobe, OpenCV, NumPy, PySceneDetect |
 | [smart-trim](.agents/skills/smart-trim/SKILL.md) | Suggest, review or apply lossless cuts to a clip or folder | ai-video-editor, plus Swift and AVKit for manual review |
 | [video-inspector](.agents/skills/video-inspector/SKILL.md) | Batch metadata and optional recording profile estimates | ai-video-editor, video-quality for sampling |
-| [video-quality](.agents/skills/video-quality/SKILL.md) | Sample brightness, clipping and sharpness with review flags | video-inspector and OpenCV |
+| [video-quality](.agents/skills/video-quality/SKILL.md) | Score seven technical dimensions and flag framing concerns | video-inspector and OpenCV |
 | [technical-colorist](.agents/skills/technical-colorist/SKILL.md) | Generate local LUTs and compare moving previews | video-quality and the Smart Trim player |
 
 Keep all five skill folders together. They share a Python environment, a metadata reader, local cache helpers and a native player. No cloud model, Streamlit server or running Resolve session is required.
@@ -88,7 +88,9 @@ python3 "$skills/video-quality/scripts/quality.py" "$folder" --suffix _D --mode 
 
 The three new commands support MP4, MOV, M4V and MKV. Optional `--prefix` and `--suffix` match filename stems without regard to case. Use `--recursive` for subfolders. Each run writes batch.json and individual report.json files. Batch errors are recorded and processing continues. A nonzero exit status indicates a failure.
 
-Quality and grading use 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. The quality score is the percentage of sampled timestamps with no flags. The screening thresholds flag median luma below 10% or above 90%, at least 20% near black, at least 5% near white, or normalized Laplacian variance below 0.0003. Near black and white use the bottom and top 1% of decoded luma. Check flagged times manually. No score guarantees focus or exposure throughout a clip.
+Quality and grading use 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. Quality checks up to eight consecutive frames per timestamp. The new `score` combines exposure, detail, stability, focus consistency, flicker, noise and color balance. See the [scoring guide](.agents/skills/video-quality/scoring.md) for weights, thresholds and measurement limitations. Framing cues help locate distracting edges without penalizing creative composition.
+
+Open batch.json for the per-clip score breakdown. Each report.json includes flagged times in `review`, per-dimension coverage and recommendations. The previous three-flag percentage is available as `legacy_clean_pct`. The percentage with no warnings of any kind is `clean_sample_pct`. Use `--original` to verify flagged LRF clips, especially for focus, noise and camera movement. Only sampled windows are checked. A high score cannot establish that an entire clip is free of defects.
 
 The ignored `.cache/video-analysis/` directory stores metadata and numeric summaries. A changed source, sample count or input conversion invalidates reuse. Grading still decodes its preview. Smart Trim measures consecutive frames separately and reuses the metadata cache.
 

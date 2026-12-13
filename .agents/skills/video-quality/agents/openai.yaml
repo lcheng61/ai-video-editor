@@ -1,3 +1,3 @@
 interface:
   display_name: "Video Quality"
-  short_description: "Score sampled exposure and detail with review timestamps"
+  short_description: "Review motion, focus, flicker, exposure, noise and color"

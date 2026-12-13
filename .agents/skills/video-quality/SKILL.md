@@ -1,21 +1,25 @@
 ---
 name: video-quality
-description: Screen local video samples for dark, bright or low-detail frames and return a numerical review score, flagged timestamps and recommendations.
+description: Score local video exposure, detail, camera stability, focus changes, flicker, noise and possible color casts. Review framing cues and timestamped warnings on DJI originals or LRF companions.
 ---
 
 # Video Quality
 
-Use the [repository environment](../../../README.md), video-inspector and ai-video-editor from the checkout root. Keep all footage and images local. Only report compact numbers, filenames and review flags. Never modify originals.
+From the [repository root](../../../README.md), use the sibling video-inspector and ai-video-editor helpers. Process local files only. Never upload footage, audio or images. Return compact numbers, filenames, review times and advice. Leave all media untouched.
 
 ```sh
 source .venv/bin/activate
 python3 .agents/skills/video-quality/scripts/quality.py "/local/clips" --out reports/quality --mode balanced
 ```
 
-Use a file or directory and a new output directory. The shared batch options are `--recursive`, `--prefix` and `--suffix`. Quick, balanced and detailed modes sample 4, 12 or 30 timestamps respectively. Use lowercase mode names or specify `--samples 1` through `--samples 100` instead. Cached summaries contain only numeric measurements and source fingerprints.
+Supply a file or directory and a new output directory. Batch filters are `--recursive`, `--prefix` and `--suffix`. Quick, balanced and detailed modes sample 4, 12 and 30 windows respectively. Use lowercase mode names or specify `--samples 1` through `--samples 100`. Each window starts at the reported time and includes up to eight consecutive frames. Overlapping windows can include the same frames. Analysis uses unpadded frames scaled to fit 480 × 480.
 
-Inspect batch.json for failures and report.json for sample times, flags and advice. Score is the rounded percentage of samples without flags. Low detail may reflect a flat subject. Dark or bright scenes can be intentional. Log and HDR measurements are encoding dependent. Avoid automatic rejection or correction. Use ai-video-editor for motion, cuts and scene-level analysis.
+## Review results
+
+Start with batch.json. For weak scores or warnings check the clip's report.json, especially review, recommendations and dimensions. Report the weakest measured dimensions and timestamps. Missing measurements are null. Use measured counts to distinguish limited evidence from a clean result. See [scoring details](scoring.md) for thresholds and caveats.
+
+The score is a weighted technical screening estimate. Do not use it to judge artistic merit, discard clips, or apply corrections automatically. Check likely casts against known neutral objects. Framing is advisory. Log and HDR exposure needs profile-aware review. Use ai-video-editor for continuous motion and scene analysis.
 
 ## DJI companions
 
-A verified same-stem LRF beside an MP4 is preferred for preliminary screening. Read analyzed to identify its dimensions and frame rate. Run with `--original` and a new report directory before making fine-detail or exposure decisions. Grades never reuse LRF measurements.
+A verified same-stem LRF is preferred for quick screening. Read analyzed for dimensions, frame rate and pairing status. Confirm findings with `--original` and a new output directory. Proxy cadence, compression and scaling can change results. Use native-resolution playback to check focus and grain. Only numeric summaries and fingerprints are cached.
