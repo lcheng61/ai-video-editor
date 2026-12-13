@@ -57,3 +57,7 @@ All five local pairs matched and reported Rec.709 from the camera tag. The quali
 Video Quality now samples short consecutive bursts, reports exposure, detail, stability, focus variation, flicker, noise and neutral-color balance, and adds advisory framing metrics. The weighted technical score includes per-dimension coverage. Reports preserve the previous clean sample percentage and list review times. Scores are screening heuristics on reduced frames.
 
 The repository suite passed, including synthetic comparisons for jitter versus panning, flicker versus fades, focus changes, noise, color shifts, frame edges, missing evidence and caching. Detailed runs on five original/LRF pairs and a cached original repeat succeeded. Original inspection flagged one possible color cast. No corrections were applied.
+
+## Project and skill guides
+
+Reorganized the project README around installation, a first local run and a linked guide for each of the five skills. Each skill README covers inputs, commands, outputs and review limitations. Verified relative links and shell syntax across all six guides. The full verification suite and noninteractive examples for each skill passed with local synthetic footage.

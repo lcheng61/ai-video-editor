@@ -1,20 +1,22 @@
 # AI Video Editor
 
-Local tools for inspecting, screening, grading and trimming DJI MOV and MP4 footage on Apple Silicon. Each skill can run from Terminal or through a coding agent with access to this Mac. The end-to-end editor is planned.
+Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Mac. Run the Python tools from Terminal or ask a coding agent to use them. The tools support individual editing tasks. You still assemble the timeline and render the final master in your editor.
 
-| Skill | Use it for | Dependencies |
+**Start with [Video Inspector](.agents/skills/video-inspector/README.md)** to check what the camera recorded. Use [Video Quality](.agents/skills/video-quality/README.md) to find moments worth reviewing before you cut.
+
+## Choose a skill
+
+| Task | Guide | Result |
 | --- | --- | --- |
-| [ai-video-editor](.agents/skills/ai-video-editor/SKILL.md) | Read metadata, detect cuts and measure blur, shake and exposure | FFmpeg, FFprobe, OpenCV, NumPy, PySceneDetect |
-| [smart-trim](.agents/skills/smart-trim/SKILL.md) | Suggest, review or apply lossless cuts to a clip or folder | ai-video-editor, plus Swift and AVKit for manual review |
-| [video-inspector](.agents/skills/video-inspector/SKILL.md) | Batch metadata and optional recording profile estimates | ai-video-editor, video-quality for sampling |
-| [video-quality](.agents/skills/video-quality/SKILL.md) | Score seven technical dimensions and flag framing concerns | video-inspector and OpenCV |
-| [technical-colorist](.agents/skills/technical-colorist/SKILL.md) | Generate local LUTs and compare moving previews | video-quality and the Smart Trim player |
-
-Keep all five skill folders together. They share a Python environment, a metadata reader, local cache helpers and a native player. No cloud model, Streamlit server or running Resolve session is required.
+| Check camera metadata, color profile and LRF pairing | [Video Inspector](.agents/skills/video-inspector/README.md) | Per-clip JSON and a batch manifest |
+| Find exposure, focus, noise, motion or color problems | [Video Quality](.agents/skills/video-quality/README.md) | Seven technical scores, framing cues and review times |
+| Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
+| Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
+| Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | A 33-point cube and local before/after previews |
 
 ## Install on macOS
 
-Use an Apple Silicon Mac with Homebrew, Python 3.12, FFmpeg including libx264 and lut3d and the Xcode Command Line Tools. If needed, run `xcode-select --install` and finish the installer first. With Homebrew installed, run the following to install missing tools and clone the repository.
+Use an Apple Silicon Mac with Git, Homebrew and the Xcode Command Line Tools. If the command line tools are missing, run `xcode-select --install` and finish the installer first. Python 3.12 is the tested interpreter. FFmpeg needs the libx264 encoder and lut3d filter.
 
 ```sh
 brew install python@3.12 ffmpeg
@@ -23,107 +25,69 @@ cd ai-video-editor
 ./setup.sh
 ```
 
-For an existing checkout, run `./setup.sh` from its root. It creates or reuses the local `.venv`, installs Python dependencies and runs `./verify.sh`. Package installation may require internet access. Verification compiles the player and runs local synthetic tests including 4K footage. It does not open a playback window or inspect your videos.
+For an existing checkout, run `./setup.sh` from the repository root. Setup creates or reuses `.venv`, installs [Python dependencies](requirements.txt), then runs [verify.sh](verify.sh). Installation can require internet access. Media processing runs locally without a cloud model or a running Resolve session.
 
-Run `./verify.sh` again to check the environment without installing packages. If compilation fails, check `xcrun --find swiftc`. If encoding fails, check that `ffmpeg -encoders` lists libx264.
+Run `./verify.sh` at any time to check the environment, compile the Swift player and run synthetic tests including 4K footage. Verification does not open a playback window or scan personal footage.
 
-## Using DJI LRF companions
+## First run
 
-Keep each original and its camera preview together with the same filename stem, for example `DJI_0497_D.MP4` and `DJI_0497_D.LRF`. Pass the MP4 or its folder to the skills. LRF files never become separate jobs. Pairing checks timing identity, duration within one preview frame, frame rates, geometry, rotation, color tags and available camera settings. Missing, unreadable, ambiguous or mismatched sidecars fall back to the original.
-
-- Inspector reports the MP4's DJI gamma, camera model, lens, white balance and tint where present. The camera's ColorGammaSxS tag takes precedence over visual estimates. Review conflicting evidence before grading.
-- Scene and quality screening and optional profile measurements can use paired LRFs. Check `analyzed` for the actual measurement stream. Frame ranges are mapped to approximate original positions. Use `--original` to check motion, focus, exposure or precise cuts at source cadence.
-- Manual Smart Trim can screen the LRF first and checks suggested removals against the MP4. Switch to original in the viewer for precise review. Auto mode, keyframes, lossless exports and technical grading always use the original. Use `--original` to bypass LRF playback.
-- The LRF has its own cache. A preview may have lower bit depth and frame rate and can miss short events. Never delete the original.
-
-## Run in Terminal
-
-Run from the repository root. Change the sample paths to your own local files.
+Open Terminal in the repository root. Set `folder` to your local media directory. These commands check metadata, screen technical quality and propose trims without exporting video.
 
 ```sh
 source .venv/bin/activate
 skills=.agents/skills
-clip="$HOME/Downloads/DJI/DJI_0001.MP4"
-folder="$HOME/Downloads/DJI"
-python3 "$skills/ai-video-editor/scripts/metadata.py" "$clip"
-python3 "$skills/ai-video-editor/scripts/analyze.py" "$clip"
-trim="$skills/smart-trim/scripts/trim.py"
-python3 "$trim" --input "$folder" --dry-run
-```
-
-These commands return JSON metadata and measurements. A dry run writes no video. For a folder, only direct MOV and MP4 children are processed, one at a time.
-
-### Review each clip
-
-```sh
-python3 "$trim" --input "$folder" --mode manual
-```
-
-The viewer shows the clip number, batch bar, source dimensions and frame rate. A single background worker scans upcoming clips in order. If review catches up, a progress panel shows the current analysis percentage. The final JSON summary reports processed files, exports and errors. Each successful save reports verified output dimensions.
-
-Dry runs and reviews share suggestions in `.cache/smart-trim/`. The cache contains file fingerprints, suggested ranges and reasons only. Changed files are reanalyzed. A cache hit skips frame analysis and still requires approval in manual mode.
-
-Use Before and After in the same window. Drag the yellow handles to adjust keyframe boundaries. Click **Approve & Save** to create a copy alongside the original, such as `DJI_0001_trimmed.MP4`. Skip or close to decline that clip. For fixed cuts, append `--start 3 --end 5` to remove seconds from both ends. To keep a specific range, append `--from 00:15 --to 01:30` instead.
-
-### Apply automatically
-
-The following command saves proposed cuts without asking for each clip. Review a dry run first if you are unsure about intentional camera movement, fades or soft focus.
-
-```sh
-python3 "$trim" --input "$folder" --mode auto
-```
-
-Cuts round outward to keyframes. Stream copy preserves encoded video and resolution. Audio packet boundaries can vary slightly and camera telemetry may not survive. Existing outputs and inputs ending in `_trimmed` are skipped. Use a filesystem supporting hard links, such as APFS. Test playback in Resolve Free before relying on an unfamiliar recording format.
-
-## Inspect, screen and grade
-
-With the same activated environment, select a file or directory. Use a new output directory for each command.
-
-```sh
-skills=.agents/skills
 folder="$HOME/workplace/videos"
-python3 "$skills/video-inspector/scripts/inspector.py" "$folder" --suffix _D --out reports/inspect
-python3 "$skills/video-quality/scripts/quality.py" "$folder" --suffix _D --mode balanced --out reports/quality
+run="reports/$(date +%Y%m%d-%H%M%S)"
+
+python3 "$skills/video-inspector/scripts/inspector.py" "$folder" --out "$run/inspect"
+python3 "$skills/video-quality/scripts/quality.py" "$folder" --mode quick --out "$run/quality"
+python3 "$skills/smart-trim/scripts/trim.py" --input "$folder" --dry-run
 ```
 
-The three new commands support MP4, MOV, M4V and MKV. Optional `--prefix` and `--suffix` match filename stems without regard to case. Use `--recursive` for subfolders. Each run writes batch.json and individual report.json files. Batch errors are recorded and processing continues. A nonzero exit status indicates a failure.
-
-Quality and grading use 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. Quality checks up to eight consecutive frames per timestamp. The new `score` combines exposure, detail, stability, focus consistency, flicker, noise and color balance. See the [scoring guide](.agents/skills/video-quality/scoring.md) for weights, thresholds and measurement limitations. Framing cues help locate distracting edges without penalizing creative composition.
-
-Open batch.json for the per-clip score breakdown. Each report.json includes flagged times in `review`, per-dimension coverage and recommendations. The previous three-flag percentage is available as `legacy_clean_pct`. The percentage with no warnings of any kind is `clean_sample_pct`. Use `--original` to verify flagged LRF clips, especially for focus, noise and camera movement. Only sampled windows are checked. A high score cannot establish that an entire clip is free of defects.
-
-The ignored `.cache/video-analysis/` directory stores metadata and numeric summaries. A changed source, sample count or input conversion invalidates reuse. Grading still decodes its preview. Smart Trim measures consecutive frames separately and reuses the metadata cache.
-
-### Check an unknown recording profile
+Open `batch.json` in each report directory for a summary. Follow the output paths to the individual `report.json` files. For interactive review, run the following in the same Terminal session.
 
 ```sh
-python3 "$skills/video-inspector/scripts/inspector.py" "$folder" --suffix _D --detect-profile --out reports/profiles
+python3 "$skills/smart-trim/scripts/trim.py" --input "$folder" --mode manual
 ```
 
-Default inspection remains metadata-only. The optional detector checks named camera mode tags and the DJI metadata schema, then samples brightness, HSV saturation and contrast (95th minus 5th percentile luma). Evidence scores run from 0 for unknown to 1 for visual cues, 2 for a recognized HDR transfer tag and 3 for an explicit mode label. These are ordinal ratings. Confirm the profile before grading. The detector never selects a LUT for you.
+Drag the yellow handles, replay the selection with **After**, then choose **Approve & Save** or **Skip**. Closing the window skips the current clip. Only explicit automatic mode bypasses individual approval.
 
-For visual comparison, add `--compare-lut "/local/first.cube" --compare-lut "/local/second.cube"` to the inspector command with a new report directory. Each local cube is previewed against the original excerpt in the native player. Temporary videos are removed when the player exits. Use the camera manufacturer's matching conversion files. The software cannot distinguish D-Log variants from contrast alone.
+## Organize footage and outputs
 
-### Compare a grade locally
+Keep media outside the checkout. Leave each optional DJI preview beside its original with a matching filename stem.
 
-Confirm the camera profile first. BT.709 tags alone do not establish the DJI recording mode. For confirmed SDR Rec.709 footage only, run the following with a local clip.
-
-```sh
-python3 "$skills/technical-colorist/scripts/grade.py" "$clip" --profile rec709 --style natural --auto-wb --preview --out reports/grade
+```text
+videos/
+├── DJI_0001_D.MP4
+├── DJI_0001_D.LRF
+└── DJI_0002_D.MP4
 ```
 
-For Log, replace `--profile rec709` with `--profile log --input-lut "/local/camera.cube"` using the matching conversion. Use one confirmed profile per batch. See the [grading skill](.agents/skills/technical-colorist/SKILL.md) for presets and custom LUTs.
+Pass an original or its folder to the tools. LRF files never become separate jobs. Pairing checks timing, duration, geometry, frame rates and available camera tags. Missing or incompatible companions fall back to the original. Check the `analyzed` field for the actual measurement stream.
 
-Each grade writes a 33-point grade.cube, preview.png, before.png and after.png. With `--preview`, FFmpeg also writes two silent 24 fps excerpts up to six seconds long, scaled to fit 960 × 960. Switch Before and After in the Mac player. Use `--at 15` to start at 15 seconds. The viewer lists the source dimensions. Apply the LUT once to the original in Resolve and review scopes and playback before 4K export. No graded master is rendered.
+- LRF screening is useful for speed. A lower frame rate or bit depth can hide defects. Use `--original` for closer review in the scene analyzer, inspector, quality checker and trimmer.
+- Smart Trim always uses original keyframes and copies original streams. Technical Colorist always measures the original. Use the original or a verified trim for final rendering.
+- Inspector, Quality and Colorist require a **new** `--out` directory. Their batch commands accept MOV, MP4, M4V and MKV. Use `--recursive` to include subfolders. The optional `--prefix` and `--suffix` filters match filename stems case-insensitively. For the example above, `--suffix _D` excludes previously trimmed copies.
+- Analysis caches in `.cache/video-analysis/` and `.cache/smart-trim/` hold metadata, measurements and suggestions. A change to the source invalidates its cached result. The trimmer never caches approval.
 
-## Use with a coding agent
+## Use a coding agent
 
-Open the repository as the workspace. Agents that discover repository skills can use `$ai-video-editor` or `$smart-trim`. For another agent with local shell access, give it the instruction files explicitly. For example:
+Open this checkout as the workspace. Agents with skill discovery can invoke the names in the guides, such as `$video-quality`. If a skill is missing from the menu, provide its instruction path directly.
 
-> Read AGENTS.md and .agents/skills/smart-trim/SKILL.md. Run a dry run on ~/Downloads/DJI. Show only suggested ranges and reasons. Wait for my decision before exporting.
+> Read AGENTS.md and .agents/skills/video-quality/SKILL.md. Screen the original DJI recordings in ~/workplace/videos using their LRF companions where available. Report the flagged timestamps and verify them against the originals. Do not edit any videos.
 
-Manual review requires access to the Mac desktop. Never send video, frames, thumbnails or audio to an agent or cloud service. Keep footage outside the checkout. Git ignore patterns cover common media files but cannot prevent every accidental commit.
+Keep footage, audio, frames, reports and previews local. Share only compact measurements and metadata with the agent. The [Git exclusions](.gitignore) cover common media and generated outputs. Check staged filenames before publishing.
 
-## Add another skill
+## Troubleshooting
 
-Follow [AGENTS.md](AGENTS.md). Create a sibling directory under `.agents/skills/`, add its SKILL.md and reusable scripts, then register it in the table above. The verifier checks skill names and descriptions and runs each standalone `scripts/test_*.py`. Keep tests local, synthetic and noninteractive. Record progress in [PROGRESS.md](PROGRESS.md).
+| Symptom | What to check |
+| --- | --- |
+| Python cannot import cv2 or scenedetect | Run `./setup.sh` and activate `.venv` in the current shell. |
+| Player compilation fails | Check `xcrun --find swiftc`. Interactive review also needs a macOS desktop session. |
+| A clip is missing from a batch | Check the extensions, filters, recursion and per-file errors in `batch.json`. Smart Trim scans direct children only. |
+| Resolve compatibility says `check_import` | Test the original in the installed Resolve Free version, especially for 10-bit HEVC. |
+| An LRF is ignored | Check the pairing reason in the inspector report. Keep both files together and verify their names. |
+
+## Extend the project
+
+Keep the five skill folders together because they share scripts. Follow [AGENTS.md](AGENTS.md) when adding a sibling skill under `.agents/skills/`. Include a user-facing README, agent instructions in SKILL.md and standalone synthetic tests under `scripts/test_*.py`. Add the skill to the table, update [PROGRESS.md](PROGRESS.md) and run `./verify.sh`.
