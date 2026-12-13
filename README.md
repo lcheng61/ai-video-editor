@@ -52,6 +52,50 @@ python3 "$skills/smart-trim/scripts/trim.py" --input "$folder" --mode manual
 
 Drag the yellow handles, replay the selection with **After**, then choose **Approve & Save** or **Skip**. Closing the window skips the current clip. Only explicit automatic mode bypasses individual approval.
 
+## Grade a batch step by step
+
+1. **Set up the run.** After [installing the tools](#install-on-macos), open Terminal at the repository root. Run these blocks in the same session. Change the folder as needed. The `_D` filter selects DJI originals whose filenames end in `_D` before the extension. Remove `--suffix _D` from every command for other naming schemes.
+
+   ```sh
+   source .venv/bin/activate
+   folder="$HOME/workplace/videos"
+   grade=.agents/skills/technical-colorist/scripts/grade.py
+   run="reports/color-$(date +%Y%m%d-%H%M%S)"
+   echo "$run"
+   ```
+
+2. **Confirm the recording profile.** Check the camera settings and the inspection reports. Continue with these examples only for confirmed SDR Rec.709 originals. Separate mixed profiles. For Log, follow the [camera LUT instructions](.agents/skills/technical-colorist/README.md#confirmed-log).
+
+   ```sh
+   python3 .agents/skills/video-inspector/scripts/inspector.py "$folder" --suffix _D --detect-profile --out "$run/inspect"
+   ```
+
+3. **Analyze the folder.** This writes reports only. Stop here if you just want recommendations.
+
+   ```sh
+   python3 "$grade" "$folder" --suffix _D --profile rec709 --advise --out "$run/advice"
+   python3 -m json.tool "$run/advice/batch.json"
+   ```
+
+4. **Review the results.** Check each row’s `ok` and `error` fields. Open `report.json` in the listed `output` folder. Read `description` for the suggested changes and `advice.review_seconds` for exposure checks. Times are in seconds from the start of the original. Missing camera tags and uncertain lighting may appear as unknown.
+
+5. **Optionally preview one clip.** Replace the example filename with one from the batch. Add `--at 15` for a clip longer than 15 seconds to start there. Compare the original on the left with the suggested grade on the right. Choose **Customize** and **Apply & replay** to adjust it. **Done** keeps the last applied LUT in the preview folder.
+
+   ```sh
+   clip="$folder/DJI_20261115144009_0497_D.MP4"
+   python3 "$grade" "$clip" --profile rec709 --recommend --preview --out "$run/preview"
+   ```
+
+6. **Generate the batch LUTs.** This calculates a separate grade for each clip without opening windows. Manual preview edits stay in the preview folder. Add `--auto-wb` only if you want automatic white balance across the batch.
+
+   ```sh
+   python3 "$grade" "$folder" --suffix _D --profile rec709 --recommend --out "$run/grades"
+   ```
+
+7. **Use the results in Resolve.** Match each original to its output folder using `$run/grades/batch.json`. Apply that folder’s `grade.cube` once to the matching clip. For a manually adjusted clip, use the preview LUT instead. Check scopes and playback at source resolution, especially at flagged times. Render the final video from the originals in Resolve.
+
+For another run, repeat step 1 to create a fresh output path. See the [Technical Colorist guide](.agents/skills/technical-colorist/README.md) for all looks, custom LUTs and sampling options.
+
 ## Organize footage and outputs
 
 Keep media outside the checkout. Leave each optional DJI preview beside its original with a matching filename stem.

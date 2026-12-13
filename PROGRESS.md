@@ -75,3 +75,7 @@ Technical Colorist now plays a synchronized left/right comparison with capture t
 Added Technical Colorist report-only and recommended grade modes with per-clip capture metadata, Vision scene and people cues, numerical recommendations, alternative looks and brightness review times. Preview supports applying, resetting and customizing suggestions. Vision failure leaves numerical measurements available. Adjusted the gradual brightness threshold to 20 percentage points after checking five local DJI originals. All 60 Vision samples completed. No originals were changed.
 
 Full verify.sh passed, including synthetic batch isolation, gradual brightness changes, profile conflicts, Vision fallback and Swift compilation. Simulated preview actions passed. Interactive playback remains unverified.
+
+## Batch grading walkthrough
+
+Added a seven-step guide to the main README covering profile inspection, advice, interactive adjustments, unattended batch grading and matching LUTs to Resolve clips. Checked the shell examples with zsh -n.
