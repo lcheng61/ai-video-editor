@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Local MOV/MP4 trimming. Times are seconds, MM:SS or HH:MM:SS."""
 import argparse
+import atexit
+from functools import lru_cache
 import json
 import math
 import os
@@ -49,30 +51,31 @@ def smart(path, fps, duration):
         raise ValueError("Inconsistent timing")
     reference = np.median([v[0] / n for _, _, v, n in rows])
     if not any(max(v[2:4]) / n < .9 and v[0] / n > 20 for _, _, v, n in rows):
-        return 0, duration, []
-    reasons = set()
+        return 0, duration, ["insufficient detail"] * 2
+
 
     def edge(sequence, reverse):
+        reasons = set()
         trim = 0
         for a, b, v, n in sequence:
             distance = duration - a if reverse else b
             if distance > min(5, duration / 4) + .001:
                 break
             if max(v[2:4]) / n > .98:
-                reason = "clipping"
+                reason = "over 98% near black" if v[2] > v[3] else "over 98% near white"
             elif reference > 40 and v[0] / n < min(20, reference * .12):
-                reason = "soft"
+                reason = "possible blur (sharpness below 12% of clip median)"
             elif v[5] >= n / 2 and v[4] / v[5] > 8:
-                reason = "shake"
+                reason = "possible shake (jitter above 8 analysis pixels)"
             else:
                 break
             reasons.add(reason)
             trim = distance
-        return trim if trim >= .45 else 0
+        return (trim, ", ".join(sorted(reasons))) if trim >= .45 else (0, "no sustained defect")
 
-    head = edge(rows, False)
-    tail = edge(reversed(rows), True)
-    return head, duration - tail, sorted(reasons)
+    head, first = edge(rows, False)
+    tail, last = edge(reversed(rows), True)
+    return head, duration - tail, [first, last]
 
 
 def keyframes(path):
@@ -95,17 +98,30 @@ def keyframes(path):
     return keys
 
 
-def review(path, start, end, duration):
-    while True:
-        for title, a, b in [("Before", 0, duration), ("Proposed", start, end)]:
-            subprocess.run(["ffplay", "-v", "error", "-nostats", "-autoexit",
-                            "-window_title", f"{title} {a:.3f}–{b:.3f}s",
-                            "-x", "960", "-ss", str(a), "-t", str(b-a),
-                            "-protocol_whitelist", "file", "-f", "mov", str(path)],
-                           check=True, stderr=subprocess.DEVNULL)
-        answer = input("Type approve, replay, or Enter to skip: ").strip().lower()
-        if answer != "replay":
-            return answer == "approve"
+@lru_cache(maxsize=1)
+def viewer():
+    folder = tempfile.TemporaryDirectory()
+    atexit.register(folder.cleanup)
+    executable = Path(folder.name) / "review"
+    subprocess.run(["swiftc", Path(__file__).with_name("Review.swift"), "-o", executable],
+                   check=True)
+    return executable
+
+
+def review(path, dest, start, end, duration, fps, keys, reasons):
+    points = sorted({0., duration, *(k for k in keys if 0 < k < duration)})
+    plan = dict(path=str(path), output=dest.name, start=start, end=end, duration=duration,
+                fps=fps, points=points,
+                head=f"Start suggestion   −{start:.3f}s   •   {reasons[0]}",
+                tail=f"End suggestion   −{duration-end:.3f}s   •   {reasons[1]}")
+    result = subprocess.run([viewer()], input=json.dumps(plan), text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    if not result.stdout.strip():
+        return None
+    a, b = json.loads(result.stdout)
+    if a not in points or b not in points or b-a < .5 or (a == 0 and b == duration):
+        raise ValueError("Invalid selection")
+    return a, b
 
 
 def export(path, dest, info, start, end, count):
@@ -133,7 +149,7 @@ def report(**data):
 
 
 def process(path, args):
-    dest = path.parent / "trimmed" / path.name
+    dest = path.with_name(path.stem + "_trimmed" + path.suffix)
     if dest.parent.is_symlink() or dest.exists() or dest.is_symlink():
         return report(skip="existing output or linked directory")
     original = path.stat()
@@ -143,26 +159,31 @@ def process(path, args):
     if fps < 2 or duration < args.minimum:
         return report(skip="short or unknown rate")
     if args.begin is not None:
-        a, b, reasons = args.begin, args.until, ["range"]
+        a, b, reasons = args.begin, args.until, ["requested range"] * 2
     elif args.start is not None or args.end is not None:
-        a, b, reasons = args.start or 0, duration - (args.end or 0), ["fixed"]
+        a, b, reasons = args.start or 0, duration - (args.end or 0), ["requested fixed trim"] * 2
     else:
         if info["r_frame_rate"] != info["avg_frame_rate"]:
             return report(skip="variable or uncertain frame rate")
         a, b, reasons = smart(path, fps, duration)
-    if not 0 <= a < b <= duration or (a == 0 and b == duration):
+    manual = args.mode == "manual" and not args.dry_run
+    if not 0 <= a < b <= duration or (not manual and a == 0 and b == duration):
         return report(skip="invalid or unchanged")
     keys = keyframes(path)
     # Round outwards so the requested footage stays in the result.
     start = max([0.] + [k for k in keys if k <= a + .00001])
     end = min([duration] + [k for k in keys if k >= b - .00001])
-    if (start == 0 and end == duration) or end - start < .5:
+    if (not manual and start == 0 and end == duration) or end - start < .5:
         return report(skip="no usable keyframe cut")
     report(duration=duration, requested=[a, b], proposed=[start, end], reasons=reasons)
     if args.dry_run:
         return
-    if args.mode == "manual" and not review(path, start, end, duration):
-        return report(skip="declined")
+    if manual:
+        choice = review(path, dest, start, end, duration, fps, keys, reasons)
+        if choice is None:
+            return report(skip="declined")
+        start, end = choice
+        report(approved=[start, end])
     current = path.stat()
     if any(getattr(original, k) != getattr(current, k)
            for k in ("st_dev", "st_ino", "st_size", "st_mtime_ns")):
@@ -192,6 +213,7 @@ def main():
     source = args.input.absolute()
     paths = sorted(source.iterdir()) if source.is_dir() else [source]
     files = [f for f in paths if f.suffix.lower() in (".mp4", ".mov")
+             and not f.stem.lower().endswith("_trimmed")
              and not f.is_symlink() and f.is_file()]
     if not files:
         p.error("No local MOV or MP4 files")
