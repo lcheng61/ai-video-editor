@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ai-video-editor/sc
 from batch import Batch, cached, fingerprint
 from analyze import cv2, frames, measure, np
 from metadata import command, probe, cached_probe
+from companion import select, describe
 
 
 def seconds(value):
@@ -118,8 +119,14 @@ def review(path, dest, start, end, duration, fps, keys, reasons, batch):
                 fps=fps, points=points,
                 head=f"Start suggestion   −{start:.3f}s   •   {reasons[0]}",
                 tail=f"End suggestion   −{duration-end:.3f}s   •   {reasons[1]}")
-    result = subprocess.run([viewer()], input=json.dumps(plan), text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        if plan.get("proxy"):
+            # AVFoundation may not recognize the LRF extension.
+            alias = Path(folder) / "review.mp4"
+            alias.symlink_to(plan["proxy"])
+            plan["proxy"] = str(alias)
+        result = subprocess.run([viewer()], input=json.dumps(plan), text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
     if not result.stdout.strip():
         return None
     a, b = json.loads(result.stdout)
@@ -163,6 +170,8 @@ def prepare(path, args, progress):
     fps = info["fps"]
     if fps < 2 or duration < args.minimum:
         return "short or unknown rate"
+    selected = select(path, info, args.original or args.mode == "auto")
+    used_proxy = False
     if args.begin is not None:
         a, b, reasons = args.begin, args.until, ["requested range"] * 2
     elif args.start is not None or args.end is not None:
@@ -170,22 +179,43 @@ def prepare(path, args, progress):
     else:
         if info["r_frame_rate"] != info["avg_frame_rate"]:
             return "variable or uncertain frame rate"
-        (a, b, reasons), hit = cached(
-            path, original, duration, fps, lambda: smart(path, fps, duration, progress))
-    return dest, original, info, a, b, reasons, hit
+        if selected[2] == "matched":
+            proxy, meta, _ = selected
+            seconds = float(meta["duration"])
+            try:
+                (a, b, reasons), hit = cached(
+                    proxy, fingerprint(proxy), seconds, meta["fps"],
+                    lambda: smart(proxy, meta["fps"], seconds, progress))
+                # Verify every suggested removal against the full-rate original.
+                if a == 0 and b == seconds:
+                    b = duration
+                    used_proxy = True
+            except (SystemExit, OSError, ValueError, cv2.error):
+                selected = (path, info, "decode failed")
+        if not used_proxy:
+            (a, b, reasons), hit = cached(
+                path, original, duration, fps, lambda: smart(path, fps, duration, progress))
+    return dest, original, info, a, b, reasons, hit, selected, used_proxy
 
 
 def process(path, args, prepared, index, batch):
     if isinstance(prepared, str):
         return report(skip=prepared)
-    dest, original, info, a, b, reasons, hit = prepared
+    dest, original, info, a, b, reasons, hit, selected, used_proxy = prepared
     if original != fingerprint(path):
         raise ValueError("Source changed since analysis")
     duration = float(info["duration"])
     fps = info["fps"]
     display = dict(index=index, total=batch.total, statusPath=str(batch.status),
                    width=info["width"], height=info["height"], cached=hit)
-    report(resolution=[info["width"], info["height"]], cached=hit)
+    if selected[2] == "matched":
+        current = select(path, info)
+        if current[2] == "matched" and current[:2] == selected[:2]:
+            display["proxy"] = str(current[0])
+        else:
+            selected = (path, info, "proxy changed")
+    report(resolution=[info["width"], info["height"]], cached=hit,
+           screened_on="LRF" if used_proxy else "original", playback=describe(selected))
     manual = args.mode == "manual" and not args.dry_run
     if not 0 <= a < b <= duration or (not manual and a == 0 and b == duration):
         return report(skip="invalid or unchanged")
@@ -221,6 +251,7 @@ def main():
     p.add_argument("--to", dest="until", type=seconds)
     p.add_argument("--minimum", type=seconds, default=0, help="minimum source length")
     p.add_argument("--mode", choices=["manual", "auto"])
+    p.add_argument("--original", action="store_true", help="Bypass LRF analysis and playback")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
     if (args.begin is None) != (args.until is None) or (

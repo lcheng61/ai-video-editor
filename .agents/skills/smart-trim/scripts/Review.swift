@@ -33,7 +33,7 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--loading" {
 }
 
 struct Plan: Decodable {
-    let graded: String?
+    let graded, proxy: String?
     let index, total, width, height: Int
     let statusPath: String
     let cached: Bool
@@ -94,7 +94,10 @@ final class Review: NSObject, NSWindowDelegate {
     let window = NSWindow(contentRect: NSRect(x:0,y:0,width:900,height:720),
                           styleMask:[.titled,.closable,.miniaturizable,.resizable],
                           backing:.buffered, defer:false)
-    let player = AVPlayer(url: URL(fileURLWithPath: plan.path))
+    let player = AVPlayer(url: URL(fileURLWithPath: plan.proxy ?? plan.path))
+    var usingProxy = plan.proxy != nil
+    let mediaButton = NSButton()
+    var playbackWatch: NSKeyValueObservation?
     let line = Timeline()
     let status = NSTextField(labelWithString:"")
     let selection = NSTextField(labelWithString:"")
@@ -142,6 +145,14 @@ final class Review: NSObject, NSWindowDelegate {
         if !grading { header.addArrangedSubview(analysisLabel(plan.statusPath)) }
         else { header.addArrangedSubview(NSTextField(labelWithString:"Source dimensions • Preview only")) }
         row(header)
+        if plan.proxy != nil {
+            mediaButton.title = "LRF preview  •  Switch to original"
+            mediaButton.target = self
+            mediaButton.action = #selector(switchMedia)
+            mediaButton.bezelStyle = .rounded
+            stack.addArrangedSubview(mediaButton)
+            watchProxy()
+        }
         let progress = NSProgressIndicator()
         progress.isIndeterminate = false
         progress.maxValue = Double(plan.total)
@@ -196,6 +207,31 @@ final class Review: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
         before()
+    }
+    func watchProxy() {
+        playbackWatch = player.currentItem?.observe(\.status, options: [.initial, .new]) {
+            [weak self] item, _ in
+            guard item.status == .failed else { return }
+            DispatchQueue.main.async {
+                guard let self = self, self.usingProxy, self.player.currentItem === item else { return }
+                self.switchMedia()
+                self.mediaButton.title = "LRF unavailable  •  Playing original"
+                self.mediaButton.isEnabled = false
+            }
+        }
+    }
+    @objc func switchMedia() {
+        guard let proxy = plan.proxy else { return }
+        let t = player.currentTime().seconds
+        let playing = player.rate != 0 || player.currentItem?.status == .failed
+        playbackWatch = nil
+        usingProxy.toggle()
+        mediaButton.title = usingProxy ? "LRF preview  •  Switch to original" : "Original  •  Switch to LRF"
+        save.isEnabled = false
+        let url = URL(fileURLWithPath: usingProxy ? proxy : plan.path)
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        if usingProxy { watchProxy() }
+        seek(t.isFinite && t < upper ? max(lower,t) : lower, after, playing)
     }
     func update(_ t:Double) {
         guard t.isFinite else { return }

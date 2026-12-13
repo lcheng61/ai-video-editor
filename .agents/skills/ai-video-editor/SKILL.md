@@ -31,3 +31,7 @@ Treat resolve_free as a screening estimate. [Blackmagic’s Free edition descrip
 Use video-inspector for batch metadata, video-quality for sampled review flags, and technical-colorist for LUTs and grading previews. Preserve original 4K dimensions in any future final render and use only local models.
 
 Run `python3 "$scripts/test_local.py"` for synthetic checks with FFmpeg libx264, FFprobe, OpenCV, NumPy and PySceneDetect 0.7.x.
+
+## DJI companions
+
+When a matching LRF is verified beside an MP4, analyze.py uses it for preliminary scene and quality screening. Read analyzed for the actual file and frame rate. Scene boundaries map back to approximate original frame numbers via timestamps. Motion and sharpness reflect the analyzed stream. Use `--original` to verify fine detail, camera shake and frame positions. Metadata always describes the supplied original.

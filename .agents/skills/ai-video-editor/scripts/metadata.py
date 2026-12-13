@@ -6,13 +6,20 @@ from fractions import Fraction
 from pathlib import Path
 
 
-def source():
+DJI_FIELDS = ("CameraModel", "ColorGammaSxS", "WhiteBalanceKelvin", "WhiteBalanceTintCc",
+              "LensType", "ExposureIndexAsa")
+
+
+def source(analysis=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
-    path = parser.parse_args().video.resolve()
+    if analysis:
+        parser.add_argument("--original", action="store_true", help="Bypass LRF screening")
+    args = parser.parse_args()
+    path = args.video.resolve()
     if not path.is_file() or path.suffix.lower() not in (".mp4", ".mov"):
         parser.error("Expected a local MP4 or MOV file")
-    return str(path)
+    return (path, args.original) if analysis else str(path)
 
 
 def command(tool, path, hardware=False):
@@ -27,6 +34,8 @@ def probe(path):
     fields = ("stream=codec_name,profile,width,height,pix_fmt,avg_frame_rate,"
               "r_frame_rate,color_range,color_space,color_transfer,color_primaries,"
               "duration,nb_frames:stream_side_data=rotation:format=duration,size")
+    fields += ":stream_tags=timecode:format_tags=creation_time," + ",".join(
+        "com.dji.camera." + key for key in DJI_FIELDS)
     result = subprocess.run(command("ffprobe", path) + [
         "-select_streams", "V:0", "-show_entries", fields, "-of", "json"
     ], capture_output=True)
@@ -37,6 +46,11 @@ def probe(path):
         raise SystemExit("No video stream")
     info = data["streams"][0]
     info["container"] = data["format"]
+    tags = info["container"].pop("tags", {})
+    info["creation_time"] = tags.get("creation_time")
+    info["timecode"] = info.pop("tags", {}).get("timecode")
+    info["dji"] = {k: tags["com.dji.camera." + k].strip() for k in DJI_FIELDS
+                   if tags.get("com.dji.camera." + k, "").strip()}
     rate = info.get("avg_frame_rate", "0/0")
     fps = float(Fraction(rate)) if rate != "0/0" else 0
     info["fps"] = fps
@@ -51,7 +65,7 @@ def probe(path):
 def cached_probe(path):
     from local_cache import ROOT, fingerprint, remember
     path = Path(path).resolve()
-    return remember(ROOT / "metadata", path, [1, fingerprint(path)], lambda: probe(path),
+    return remember(ROOT / "metadata", path, [2, fingerprint(path)], lambda: probe(path),
                     lambda m: all(m[k] > 0 for k in ("width", "height")))
 
 

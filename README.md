@@ -27,6 +27,15 @@ For an existing checkout, run `./setup.sh` from its root. It creates or reuses t
 
 Run `./verify.sh` again to check the environment without installing packages. If compilation fails, check `xcrun --find swiftc`. If encoding fails, check that `ffmpeg -encoders` lists libx264.
 
+## Using DJI LRF companions
+
+Keep each original and its camera preview together with the same filename stem, for example `DJI_0497_D.MP4` and `DJI_0497_D.LRF`. Pass the MP4 or its folder to the skills. LRF files never become separate jobs. Pairing checks timing identity, duration within one preview frame, frame rates, geometry, rotation, color tags and available camera settings. Missing, unreadable, ambiguous or mismatched sidecars fall back to the original.
+
+- Inspector reports the MP4's DJI gamma, camera model, lens, white balance and tint where present. The camera's ColorGammaSxS tag takes precedence over visual estimates. Review conflicting evidence before grading.
+- Scene and quality screening and optional profile measurements can use paired LRFs. Check `analyzed` for the actual measurement stream. Frame ranges are mapped to approximate original positions. Use `--original` to check motion, focus, exposure or precise cuts at source cadence.
+- Manual Smart Trim can screen the LRF first and checks suggested removals against the MP4. Switch to original in the viewer for precise review. Auto mode, keyframes, lossless exports and technical grading always use the original. Use `--original` to bypass LRF playback.
+- The LRF has its own cache. A preview may have lower bit depth and frame rate and can miss short events. Never delete the original.
+
 ## Run in Terminal
 
 Run from the repository root. Change the sample paths to your own local files.
@@ -79,7 +88,7 @@ python3 "$skills/video-quality/scripts/quality.py" "$folder" --suffix _D --mode 
 
 The three new commands support MP4, MOV, M4V and MKV. Optional `--prefix` and `--suffix` match filename stems without regard to case. Use `--recursive` for subfolders. Each run writes batch.json and individual report.json files. Batch errors are recorded and processing continues. A nonzero exit status indicates a failure.
 
-Quality and grading share 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. The quality score is the percentage of sampled timestamps with no flags. The screening thresholds flag median luma below 10% or above 90%, at least 20% near black, at least 5% near white, or normalized Laplacian variance below 0.0003. Near black and white use the bottom and top 1% of decoded luma. Check flagged times manually. No score guarantees focus or exposure throughout a clip.
+Quality and grading use 4, 12 or 30 samples in quick, balanced or detailed mode. Use `--samples N` instead for 1–100 samples. FFmpeg rotates and scales without adding borders. The quality score is the percentage of sampled timestamps with no flags. The screening thresholds flag median luma below 10% or above 90%, at least 20% near black, at least 5% near white, or normalized Laplacian variance below 0.0003. Near black and white use the bottom and top 1% of decoded luma. Check flagged times manually. No score guarantees focus or exposure throughout a clip.
 
 The ignored `.cache/video-analysis/` directory stores metadata and numeric summaries. A changed source, sample count or input conversion invalidates reuse. Grading still decodes its preview. Smart Trim measures consecutive frames separately and reuses the metadata cache.
 

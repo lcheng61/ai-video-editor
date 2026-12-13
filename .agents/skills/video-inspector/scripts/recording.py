@@ -12,11 +12,11 @@ from library import SKILLS
 from metadata import command
 
 sys.path.insert(0, str(SKILLS / "video-quality/scripts"))
-from quality import measurements
+from quality import screen_samples
 
-LABELS = {"normal": "Normal", "standard": "Normal", "dlog": "D-Log",
+LABELS = {"rec709": "Rec.709", "rec2100hlg": "HLG", "normal": "Normal", "standard": "Normal", "dlog": "D-Log",
           "dlog2": "D-Log 2", "dlogm": "D-Log M", "hlg": "HLG"}
-FIELDS = {"colormode", "colorprofile", "recordingprofile", "djicolormode",
+FIELDS = {"comdjicameracolorgammasxs", "colormode", "colorprofile", "recordingprofile", "djicolormode",
           "djicolorprofile", "comdjicolormode", "comdjicolorprofile"}
 
 
@@ -31,6 +31,8 @@ def declared(tags):
             if normalized(key) in FIELDS:
                 token = re.sub(r"(8|10)bit$", "", normalized(value))
                 labels.add(LABELS.get(token, "unrecognized"))
+    if labels == {"Normal", "Rec.709"}:
+        return ["Rec.709"]
     return sorted(labels)
 
 
@@ -96,14 +98,14 @@ def estimate(evidence, transfer, rows):
 
 
 def detect(path, info, args):
-    data, hit = measurements(path, info, args)
+    data, hit, analyzed = screen_samples(path, info, args)
     rows = data["samples"]
     evidence = camera(path)
     result = estimate(evidence, info.get("color_transfer"), rows)
     values = {"brightness": [r["median_luma"] for r in rows],
               "saturation": [r["median_saturation"] for r in rows],
               "contrast": [r["p95_luma"]-r["p05_luma"] for r in rows]}
-    result.update(evidence, cached=hit, samples=len(rows), percentiles_10_50_90={
+    result.update(evidence, analyzed=analyzed, cached=hit, samples=len(rows), percentiles_10_50_90={
         key: np.percentile(v, [10, 50, 90]).round(4).tolist() for key, v in values.items()})
     return result
 

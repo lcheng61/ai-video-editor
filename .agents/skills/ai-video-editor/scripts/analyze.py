@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 from scenedetect import ContentDetector, FrameTimecode
 from metadata import command, probe, source
+from companion import select, describe
 
 
 def frames(path):
@@ -51,8 +52,7 @@ def measure(gray, previous, motion, values, window):
     return shift
 
 
-def analyze(path):
-    info = probe(path)
+def scan(path, info):
     fps = info["fps"]
     if fps <= 0:
         raise SystemExit("Unknown frame rate")
@@ -78,10 +78,34 @@ def analyze(path):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
         motion = measure(gray, previous, motion, values, window)
         previous = gray
+    if info.get("nb_frames") and index + 1 != int(info["nb_frames"]):
+        raise ValueError("Incomplete frame count")
     finish(index + 1)
     return dict(metadata=info, columns="start end_exclusive start_s lap_var luma dark bright shake_px pairs",
                 scenes=scenes)
 
 
+def analyze(path, original=False):
+    from pathlib import Path
+    path = Path(path)
+    source_info = probe(path)
+    selected = select(path, source_info, original)
+    if selected[2] == "matched":
+        try:
+            result = scan(selected[0], selected[1])
+            ratio = source_info["fps"] / selected[1]["fps"]
+            for row in result["scenes"]:
+                row[:2] = [round(v * ratio) for v in row[:2]]
+            result["scenes"][-1][1] = int(source_info.get("nb_frames") or
+                                          round(float(source_info["duration"]) * source_info["fps"]))
+            result.update(metadata=source_info, analyzed=describe(selected))
+            return result
+        except (SystemExit, OSError, ValueError, cv2.error):
+            selected = (path, source_info, "decode failed")
+    result = scan(path, source_info)
+    result["analyzed"] = describe(selected)
+    return result
+
+
 if __name__ == "__main__":
-    print(json.dumps(analyze(source()), separators=(",", ":")))
+    print(json.dumps(analyze(*source(analysis=True)), separators=(",", ":")))

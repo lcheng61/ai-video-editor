@@ -21,3 +21,7 @@ Default inspection reads metadata only. Add `--detect-profile --mode balanced` f
 The 0–3 confidence scale ranks evidence, not probabilities. Zero is inconclusive or conflicting. One indicates visual cues only. Two identifies a transfer tag such as HLG or PQ. Three indicates an explicit recognized mode label. Visual cues require agreement among at least 75% of four or more samples. Scene lighting, saturation, filters and previous edits affect the estimate. Never distinguish D-Log from D-Log 2 by appearance. Always confirm the recording profile before grading.
 
 To compare candidates, supply local camera-specific unit-domain cubes with repeated `--compare-lut "/local/candidate.cube"` arguments. This enables detection, then uses technical-colorist and Smart Trim to show the same source excerpt against each candidate in order. Done advances to the next candidate. These temporary previews are deleted on close. Choosing Done never approves grading. Without verified LUTs, report the uncertainty and keep the original unchanged.
+
+## DJI companions
+
+Matching LRF files beside MP4 originals are checked automatically. Read companion for pairing status. The original supplies the camera model, ColorGammaSxS, white balance, tint, lens and timing. A camera gamma tag is stronger evidence than generic BT.709 stream tags. Report the declared gamma without guessing a creative look. Profile sampling may use the companion. Pass `--original` to measure the original instead. Grade comparisons always read the original.

@@ -103,7 +103,9 @@ def grade(path, folder, report, args):
         if not cv2.imwrite(str(folder / (label+".png")), np.uint8(np.clip(x[..., ::-1], 0, 1)*255)):
             raise ValueError("Could not save preview")
     style = "custom" if args.preset_file else args.style
+    camera_gamma = info.get("dji", {}).get("ColorGammaSxS")
     summary = dict(profile=args.profile, style=style, gamma=round(gamma, 5),
+                   camera_gamma=camera_gamma, analyzed=path.name,
                    rgb_gain=gain.round(5).tolist(), cached=hit)
     report.update(grade=summary, preset=args.preset, neutral_samples=data["count"],
                   input_conversion=args.conversion, creative_lut=str(args.creative_lut or ""),

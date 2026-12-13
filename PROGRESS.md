@@ -45,3 +45,9 @@ Fresh setup, all five skill validators, automated tests and a native synthetic p
 Added optional camera metadata checks, cached brightness, saturation and contrast distributions, ordinal evidence ratings and temporary native comparisons with local candidate LUTs. Metadata-only inspection remains the default. Unknown DJI numeric fields are not assigned a mode. Confirmation is required before grading.
 
 All verification checks passed, including explicit and conflicting tags and synthetic candidate rendering with a stand-in for the window. All five originals returned unknown after 12 samples each. The Pocket 4P schema was present without a recognized recording mode tag. No camera conversion was applied. Official LUT downloads were unavailable during testing.
+
+## DJI LRF companions and camera gamma
+
+Added same-stem MP4/LRF pairing with timing, geometry, frame-rate and camera metadata checks. The inspector now recognizes DJI ColorGammaSxS and reports white balance, tint, camera model and lens without collecting serial numbers in reports. Preliminary scans and manual playback can use matched LRFs. Original-only verification, auto trimming, grading and export remain available independently of LRFs.
+
+All five local pairs matched and reported Rec.709 from the camera tag. The quality run reused all five preview summaries. A scene scan mapped the first clip to the original 619 frames. Synthetic checks covered mismatch, corruption, bypass, correct export resolution and frame rate, and grading source. A local synthetic AVKit test switched from preview to original and back. Full verification passed.

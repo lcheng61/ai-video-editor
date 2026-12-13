@@ -16,3 +16,7 @@ python3 .agents/skills/technical-colorist/scripts/grade.py "/local/clip.MP4" --o
 - Choose rec709 (conversion only), natural, cinematic, travel_log, night or golden_hour. Custom `--preset-file` JSON follows [presets.json](scripts/presets.json). White balance requires `--auto-wb` and a compatible preset. Reuse the [quality sampling and batch options](../video-quality/SKILL.md).
 - Each report includes grade.cube and local still comparisons. With `--preview`, the native player compares matching silent excerpts up to six seconds long, centered by default or starting at `--at SECONDS`. Before and After replay the excerpts. Done closes the player. No trim is exported.
 - Preserve originals. Keep previews, audio and LUTs local. Return only compact metadata and numerical corrections. The LUT is static. Review scopes and actual 4K playback in Resolve Free before final rendering. Preview clips are downscaled and never suitable for the final render.
+
+## DJI companions
+
+Always supply the MP4 original. The colorist samples that file even when an LRF exists. Check the original DJI ColorGammaSxS against the confirmed input profile and resolve any conflict with the user. Rec.709 needs no Log conversion. WhiteBalanceKelvin and WhiteBalanceTintCc describe camera settings, not corrections to apply a second time.

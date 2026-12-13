@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "video-inspector/sc
 from library import batch, parser
 from local_cache import ROOT, fingerprint, remember
 from metadata import command
+from companion import select, describe
 
 MODES = {"quick": 4, "balanced": 12, "detailed": 30}
 WEIGHTS = np.array([.2126, .7152, .0722], dtype=np.float32)
@@ -71,8 +72,20 @@ def measurements(path, info, args, convert=lambda x: x, conversion="source"):
                     and 0 <= d["median"] <= 1 and d["count"] >= 0)
 
 
+def screen_samples(path, info, args):
+    selected = select(path, info, args.original)
+    if selected[2] == "matched":
+        try:
+            data, hit = measurements(selected[0], selected[1], args)
+            return data, hit, describe(selected)
+        except (OSError, ValueError, cv2.error):
+            selected = (path, info, "decode failed")
+    data, hit = measurements(path, info, args)
+    return data, hit, describe(selected)
+
+
 def screen(path, folder, report, args):
-    data, hit = measurements(path, report["metadata"], args)
+    data, hit, analyzed = screen_samples(path, report["metadata"], args)
     rows = data["samples"]
     flagged = 0
     advice = set()
@@ -90,10 +103,12 @@ def screen(path, folder, report, args):
         row["flags"] = flags
         flagged += bool(flags)
     summary = dict(score=round(100*(1-flagged/len(rows))), flagged=flagged,
-                   samples_checked=len(rows), cached=hit)
+                   samples_checked=len(rows), cached=hit, analyzed=analyzed)
     report.update(samples=rows, recommendations=sorted(advice), **summary)
     return summary
 
 
 if __name__ == "__main__":
-    raise SystemExit(batch(parser(__doc__, sampling=True).parse_args(), screen))
+    cli = parser(__doc__, sampling=True)
+    cli.add_argument("--original", action="store_true", help="Bypass LRF screening")
+    raise SystemExit(batch(cli.parse_args(), screen))

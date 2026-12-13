@@ -39,3 +39,7 @@ The script handles direct MOV/MP4 children. Smart mode compares half-second wind
 Cuts round outward to keyframes to preserve requested content. Compare requested and proposed times before approval. FFmpeg copies primary video and audio to a sibling such as `DJI_0001_trimmed.MP4`. Existing outputs and inputs ending in `_trimmed` are skipped. Output requires a filesystem supporting hard links. Video codec, dimensions, pixel format and duration are checked. Audio packet boundaries can differ slightly. DJI telemetry and auxiliary tracks are not guaranteed. Verify uncertain codecs locally in Resolve Free. No Studio API is used.
 
 Run `python3 -B .agents/skills/smart-trim/scripts/test_trim.py` for synthetic tests.
+
+## DJI companions
+
+Keep same-stem LRF and MP4 files together. Manual review uses a validated LRF when available. Switch to the original in the viewer to check detail. A proxy can miss short defects. Manual smart suggestions that remove footage are checked on the original. Auto mode, keyframes, trim times and final stream copy always use the original. Add `--original` to disable LRF screening and playback. Cached suggestions are separate for the two files.
