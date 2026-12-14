@@ -35,7 +35,7 @@ def describe(report, second):
         f"Confirmed input · {profile}", fields,
         f"{info['width']} × {info['height']} · {info['fps']:.3f} fps · {info.get('codec_name')} "
         f"{info.get('profile', '')} · {info.get('pix_fmt')} · {tags}",
-        f"Applied · {chain} → grade.cube",
+        f"Applied · {chain} → grade.cube ({grade['grid_size']}³)",
         f"Gamma {gamma} ({effect}) · WB {wb} · RGB gains {grade['rgb_gain']} · "
         f"contrast ×{preset.get('contrast', 1)} · saturation ×{preset.get('saturation', 1)} · "
         f"{tone}",

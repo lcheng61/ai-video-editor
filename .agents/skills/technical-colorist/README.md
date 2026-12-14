@@ -39,7 +39,7 @@ Run from the project root after setup. Existing environments need `.venv/bin/pyt
    .venv/bin/python3 "$scripts/grade.py" /path/to/clips --recursive --selections choices.json
    ```
 
-4. Review `batch.json` and each `report.json`. They record input and selected LUT provenance, grid size, intensity and checksums. The clip report also records comparison LUTs and frame time. Add `--export-10bit` to render a separate full-resolution 10-bit ProRes 422 HQ `graded.mov` with copied audio. Allow substantial disk space. Apply no further input LUT to this rendered file. Without that option the original is untouched and Resolve can use `grade.cube` once. Playback proxies remain downscaled. The grade uses a 33-point grid or 65 points for a 65-point input or selected look.
+4. Review `batch.json` and each `report.json`. They record input and selected LUT provenance, grid size, intensity and checksums. The clip report also records comparison LUTs and frame time. Add `--export-10bit` to render a separate full-resolution 10-bit ProRes 422 HQ `graded.mov` with copied audio. Allow substantial disk space. Apply no further input LUT to this rendered file. Without that option the original is untouched and Resolve can use `grade.cube` once. Playback proxies remain downscaled. For 4K and larger originals (long edge ≥ 3840 pixels), the generated grade always uses a 65-point grid, including portrait footage. Smaller clips retain the 33-point default or the larger grid of a selected LUT. A 33-point camera conversion is sampled onto the finer grid without altering the original LUT.
 
 ### LUT metadata and color order
 

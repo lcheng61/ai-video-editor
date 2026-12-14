@@ -115,3 +115,7 @@ The initial three-root scan found 76 cubes including 21 project grades. All 55 r
 ## Copyable grading recommendations
 
 Added Copy Recommendations for the full applied grade and advice text, a standard Edit menu for selected text, and an explanation when no additional library LUT matches. A synthetic Mac test verified 3,500 characters including offscreen content on an isolated pasteboard.
+
+## 65-point grading for 4K
+
+Generate 65³ grades for originals with a long edge of at least 3840 pixels, including portrait and DCI 4K. Display the grid size in the viewer. Full verification passed. Temporary runs on all three 3840 × 2160 videos2 clips confirmed 274,625 entries per grade from the unchanged 33-point DJI conversion.

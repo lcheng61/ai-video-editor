@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from catalog import describe_lut, discover, PACK, validation
 from cube import lookup, read_cube
-from grade import make_cube
+from grade import make_cube, grid_size
 from looks import mix
 
 
@@ -85,7 +85,20 @@ with tempfile.TemporaryDirectory() as tmp:
                         "-metadata", "com.dji.camera.CameraModel=PP-041", "-metadata",
                         "com.dji.camera.ColorGammaSxS="+profile, "-movflags", "use_metadata_tags",
                         "-pix_fmt", "yuv422p10le", "-c:v", "prores_ks", clip], check=True)
+    for width, height in [(3840, 2160), (2160, 3840), (4096, 2160)]:
+        info = dict(width=width, height=height)
+        assert grid_size(info, None, None) == 65
+        assert grid_size(info, read_cube(base), None) == 65
+    assert grid_size(dict(width=1920, height=1080), None, read_cube(look)) == 65
     original = sha(src/"0.mov")
+    # A 33-point camera conversion alone must produce a 65-point UHD grade.
+    plain = root/"plain"
+    subprocess.run([sys.executable, Path(__file__).with_name("grade.py"), src/"0.mov",
+                    "--library", library, "--samples", "1", "--style", "rec709", "--out", plain],
+                   check=True, capture_output=True)
+    expanded = read_cube(plain/"grade.cube")
+    assert len(expanded) == 65 and np.allclose(lookup(x, expanded), x*.5)
+    assert json.loads((plain/"report.json").read_text())["grade"]["grid_size"] == 65
     plan = root/"plan.json"
     plan.write_text(json.dumps({"0.mov": {"lut": "looks/pack.CUBE", "intensity": .5,
                                  "compare": ["looks/pack.CUBE", "looks/warm.cube"]},
@@ -96,6 +109,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rows = json.loads((root/"out/batch.json").read_text())
     assert [r["ok"] for r in rows] == [True, True, False], (rows, result.stderr)
     assert "D-Log M" in rows[2]["error"]
+    assert rows[1]["grid_size"] == 33
     assert rows[1]["intensity"] == .25 and not rows[1]["baseline"]
     dest = Path(rows[0]["output"])
     assert rows[0]["look"]["sha256"] == sha(look) and rows[0]["grid_size"] == 65

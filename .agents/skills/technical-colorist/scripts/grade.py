@@ -39,6 +39,12 @@ def corrections(data, preset, auto_wb):
     return gain, gamma
 
 
+def grid_size(info, camera, creative):
+    if max(info["width"], info["height"]) >= 3840:
+        return 65
+    return max(33, *(len(c) if c is not None else 0 for c in (camera, creative)))
+
+
 def make_cube(convert, gain, gamma, preset, creative, strength=1., size=33):
     b, g, r = np.indices((size,)*3) / (size-1)
     z = np.clip(convert(np.stack([r, g, b], -1)) * gain, 0, 1) ** gamma
@@ -239,7 +245,7 @@ def render(path, folder, report, args):
         base = convert(x)
         return mix(x, base, args.look, args.creative, args.intensity) if combined else base
 
-    size = max(33, *(len(c) if c is not None else 0 for c in (args.camera, args.creative)))
+    size = grid_size(info, args.camera, args.creative)
     cube = make_cube(convert_look, gain, gamma, args.preset, None if combined else args.creative,
                      args.intensity, size)
     np.savetxt(folder / "grade.cube", cube.reshape(-1, 3), fmt="%.7f",
