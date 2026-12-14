@@ -129,3 +129,7 @@ Full ./verify.sh passed including synthetic 10-bit profiling, independent interp
 ## Independent video quality validation, Phases 0 and 1
 
 Audited shared tools and model options. Added video-quality-validator, quality_engine and 12 synthetic tests. Implemented standalone, comparison and delivery screens using FFprobe timing and audio checks, optional SHA-256, verified display transforms, sampled color metrics and paired patch CIEDE2000. No new dependencies. Full verification passed. One local 4K DJI clip took 2.088 s quick and 77.395 s professional. See TEST_REPORT.md for limits. Native spatial and temporal controls are next.
+
+## Video quality validator Phase 2
+
+Added native crop and original-cadence temporal screens to Professional. Updated metadata timing, issue reporting, preset thresholds, tests, skill references, architecture and workflow. The 21 validator tests and full verification passed. A 41.44-second 4K clip took 101.656 seconds, with 1,242 temporal frames and 36 native regions. No review interval was flagged. Insufficient isolated edges left halo evidence unavailable. See TEST_REPORT.md for controls and limitations. Phase 3 will require validated same-grade alignment before reference scoring.

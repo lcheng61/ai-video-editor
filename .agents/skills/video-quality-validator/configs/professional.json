@@ -1,1 +1,23 @@
-{"samples": 12, "full_decode": true, "av_seconds": 0.1, "near_white": 0.10, "near_black": 0.30, "high_chroma": 0.25, "outside_display": 0.001}
+{
+  "samples": 12,
+  "full_decode": true,
+  "av_seconds": 0.1,
+  "near_white": 0.1,
+  "near_black": 0.3,
+  "high_chroma": 0.25,
+  "outside_display": 0.001,
+  "native_thresholds": {
+    "sharpness": 0.18,
+    "blocking": 1.5,
+    "banding": 0.018,
+    "halo": 0.7,
+    "noise": 4.0
+  },
+  "repeat_mae": 0.12,
+  "freeze_seconds": 0.4,
+  "pulse": 12,
+  "color_pulse": 10,
+  "temporal_noise": 6,
+  "light_step": 32,
+  "tint_step": 20
+}

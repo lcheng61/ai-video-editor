@@ -9,7 +9,7 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 | Task | Guide | Result |
 | --- | --- | --- |
 | Check camera metadata, color profile and LRF pairing | [Video Inspector](.agents/skills/video-inspector/README.md) | Per-clip JSON and a batch manifest |
-| Check delivery specifications, decoded timestamps, audio and color | [Video Quality Validator](.agents/skills/video-quality-validator/SKILL.md) | Independent technical screen and issue timestamps |
+| Check delivery specifications, decoded timestamps, audio and color | [Video Quality Validator](.agents/skills/video-quality-validator/SKILL.md) | Technical screen, native artifact checks and temporal review intervals |
 | Find exposure, focus, noise, motion or color problems | [Video Quality](.agents/skills/video-quality/README.md) | Seven technical scores, framing cues and review times |
 | Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
 | Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
@@ -184,4 +184,8 @@ python3 -m quality_engine compare original.mov graded.mov --candidate-profile re
 python3 -m quality_engine validate-export final.mp4 --reference graded_master.mov --profile rec709 --candidate-profile rec709
 ```
 
-Professional is the default Phase 1 mode. It decodes streams for timing and samples color. Comparisons describe changes and screen technical requirements. They cannot yet certify equal editing, compression quality or artistic preservation. See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).
+Professional is the default. It checks decoded timing, samples color and inspects native-resolution regions for banding, blocking, halos, softness and noise. The continuous motion scan checks every frame at reduced resolution for possible repeated frames, freezes, abrupt black intervals, brightness or color changes and loss of detail. Use Quick for metadata and sampled color alone.
+
+Open quality_report.md to find review intervals. In quality_report.json, candidate.spatial.boxes lists coded pixel coordinates and candidate.temporal.events contains timestamped evidence. Native screening covers up to three regions per sample. Use --samples 24 for more coverage. Confirm uncertain findings in the editor, especially for grain, intentional motion blur, fades and deliberate lighting changes.
+
+Comparisons describe changes and screen technical requirements. They cannot yet certify equal editing, compression quality or artistic preservation. See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).

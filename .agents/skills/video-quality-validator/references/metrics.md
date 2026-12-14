@@ -39,3 +39,26 @@ Samples use normalized display RGB after any verified technical conversion. Y pr
 Report P1, P5, P10, P25, P50, P75, P90, P95 and P99. Effective range uses P99 minus P1, midtone contrast P75 minus P25, and tail widths P99 minus P95 and P5 minus P1. Narrow tails can indicate compression. These are distribution proxies. They cannot recover a scene response curve. Local contrast uses RMS of Y prime minus Gaussian blur with sigma 2 sample pixels. Color spread is the norm of channel standard deviations after subtracting Y prime. High chroma means RGB range above 0.9. HSV saturation P95 is separate.
 
 Neutral bias is the channel median residual from its gray mean on low-chroma midtones. Confidence is low below 100 selected pixels or 10% coverage, medium otherwise. This is a cast estimate with no calibrated illuminant temperature. No eligible region yields null. Channel floor and ceiling fractions count values at or beyond 0 and 1. Near-black and near-white use Y prime below .01 and above .99. Sample fractions are equally weighted. Color differences across clips describe distributions without asserting pixel alignment or artistic improvement. Thresholds in configs are provisional review triggers.
+
+## Phase 2 artifact screening
+
+Professional runs these measurements on the decoded original signal before grading. Comparisons expose independent medians and descriptive changes. Different camera profiles, composition, range or timing can change every measurement. No comparison establishes causality or reference alignment.
+
+### Native crops
+
+At up to --samples uniform midpoints, FFmpeg extracts up to three unscaled, nonrotated RGB48 rectangles. Each is at most 256 × 256 pixels. Top-left positions follow 50%, 15% and 85% of available travel, rounded down to the codec grid. Coordinates are [x, y, width, height] in coded pixels. Flat patches have unavailable sharpness or edge metrics where evidence is insufficient. The report records all regions and the strongest crossing per metric per time. All thresholds are provisional and live in configs/professional.json.
+
+- Detail is variance of the luma Laplacian in squared 0–255 levels. Sharpness divides this by mean squared Sobel gradient strength. Low ratios suggest soft edges. Directional bias compares horizontal and vertical gradient energies. Subject texture affects both. Neither proves motion blur.
+- Noise reuses Video Quality's median absolute Gaussian residual in smooth midtones. Film grain can produce the same response.
+- Blocking compares the median strength at repeated 8 and 16 pixel boundaries with off-grid mean differences, divided by that mean plus one. Periodic patterns can mimic blocks.
+- Banding counts moderate steps with flat shoulders in locally monotone 31-pixel neighborhoods. Report the largest fraction across horizontal and vertical luma, red-blue and green-luma differences. This is a staircase proxy for posterization. CAMBI is planned for Phase 3.
+- Halo is the fraction of strong isolated edges with a nearby opposite derivative over 12% of the main step. Require at least 32 eligible samples. It indicates possible ringing or oversharpening.
+
+### Temporal scan
+
+Stream 160 × 90 RGB48 samples scaled to 0–255 at original cadence with VideoToolbox requested first and software fallback. Pair each frame with its decoded timestamp via a local temporary text file. Discard the scan on missing, extra or non-increasing timestamps. Phase correlation estimates global translation. Compare the overlap using tile median RGB changes. Large residuals with incoherent changes or low structural correlation reset the detector across likely cuts. Cuts alone are descriptive.
+
+- Four alternating coherent swings indicate potential exposure flicker or color pulsing. An isolated level change between stable windows is informational. Moving lights, colored reflections and deliberate changes remain ambiguous.
+- Near-identical frames bracketed by change prompt duplicate or freeze review. The freeze threshold is 0.4 seconds. An entirely static sequence or a terminal hold is inconclusive. A near-black run with abrupt bright entry and recovery prompts blackout review. This check can miss isolated black frames in dark footage.
+- Persistent aligned residuals and sustained loss of Laplacian detail prompt low-confidence review. Rotation, parallax, independent object motion, rapid cuts and downsampling can confound alignment. These checks do not identify true sensor noise or establish which frames are missing.
+- Retain at most 100 cut times and 100 merged events per input. Record total cuts and omitted event count. Intervals are seconds from first decoded video PTS. Review native images in the editor before accepting a diagnosis.

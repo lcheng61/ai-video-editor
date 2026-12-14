@@ -1,4 +1,4 @@
-# Phase 1 policy
+# Technical screening policy
 
 Run from the project root. The default professional preset decodes all frames for timestamps. Quick reads metadata and samples color only. Quick can miss damage. The [implementation plan](../../../../IMPLEMENTATION_PLAN.md) tracks later checks.
 
@@ -22,3 +22,9 @@ Specify any of width, height, display_aspect_ratio, sample_aspect_ratio, rotatio
 The reference establishes defaults. Explicit expectations override them. Allowed differences are intentional. Color tags, codec, pixel format and bitrate changes are advisory unless specified. Other unexpected differences and confirmed decode failures reject the delivery. Unknown values cannot pass a required check. The report uses HUMAN_REVIEW_REQUIRED for incomplete or ambiguous evidence, ACCEPT_WITH_WARNINGS for advisory findings and ACCEPT for a clean measured scope. Two-input comparisons never approve a creative transformation or certify equivalent content. Exit codes are 0 for completed screening, 1 for rejection, 2 for invocation or tool errors. Check the decision even when exit code is zero.
 
 PTS gaps above 1.5 average frame intervals plus timestamp tolerance or non-increasing timestamps prompt review. Clock spread over 1.1 time-base ticks or 10 microseconds, whichever is larger, suggests variable cadence. Up to 20 intervals are shown. Stream endpoint differences over 100 ms prompt review. No content duplicate, actual lip sync or dropped-frame diagnosis follows from timing alone. Timestamps are seconds. Color sample points are requested seek times relative to the start. Decoder timestamps use stream PTS. Color warnings indicate review points only. Lighting, grain and stylistic tint require context.
+
+## Phase 2 review policy
+
+In Professional, candidate flicker, repeating color pulses, motion-bracketed freezes and abrupt black intervals require review. Native crop and other temporal cues are informational. These heuristics never reject a file. Decode failures and explicit delivery conflicts retain priority. Unavailable artifact scans require review. Paired runs preserve reference evidence in the reference record. They do not compare frame identity or judge artistic quality.
+
+Read candidate.spatial.frames, candidate.temporal.events and issues.json for coordinates, measurements and suggested actions. Time ranges in the Markdown report are seconds. Candidate and reference spatial_changes are differences of clip medians, without shot or pixel alignment. Quick skips both artifact scans.

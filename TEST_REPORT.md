@@ -37,3 +37,17 @@ done
 | Professional | 12 | 77.395 | 142753792 | 729300992 | reports/vqve-p1-professional/quality_report.json |
 
 One run each, using process high-water marks separately, excluding interpreter startup and report serialization. No aggregate peak inferred. Quick returned HUMAN_REVIEW_REQUIRED because full decoding was skipped. Professional returned ACCEPT for the measured scope, 1,242 decoded video frames, constant cadence, 1,942 audio frames, zero start difference and audio ending 12.067 ms earlier. No sampled thresholds triggered. Local reports remain ignored. The single clip is a smoke test. No artistic validation, AI inference, production quality calibration or speed guarantee follows. Next test native spatial and scene-aware temporal detection against paired defect and intentional-look controls.
+
+## Phase 2 native artifact and temporal screening
+
+The same standalone validator test command now runs 21 tests. All passed in 6.459 seconds. The full ./verify.sh suite also passed with all 21 validator tests in 9.778 seconds. No new packages or weights were installed. The synthetic suite checks luma and isoluminant banding, blocking, edge rebounds, softness, grain, aligned motion, detail loss, repetition, freezes, blackouts, lighting and color changes, noise and shot resets. Controls include a smooth ramp, clean edges, soft focus, constant dark footage, warm and tinted scenes, fades, pans and a hard cut. The synthetic encoded blackout was located at 0.7–1.0 s. All 23 frames in the variable timing case were processed.
+
+An initial structural test missed a cut between two scenes with similar tile means. The revised test compares aligned structure as well. Initial halo estimates responded to fine grain. The revised metric requires flat shoulders on isolated edges. This reduces coverage and leaves the result unavailable when evidence is insufficient.
+
+Run the following from the project root to reproduce the professional smoke benchmark with a new output directory.
+
+```sh
+.venv/bin/python3 -m quality_engine validate "$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4" --mode professional
+```
+
+The local example is reports/vqve-phase2-final/quality_report.json. The final run took 101.656 s for 41.4414 s of 4K 10-bit D-Log. Python peak RSS was 133808128 bytes and largest child peak RSS was 746651648 bytes. A verification run overlapped part of this benchmark. The temporal scan requested VideoToolbox and consumed 1,242 frames. Native inspection sampled 36 regions at 12 times. The technical decision was ACCEPT with no review intervals or hard failures. Halo evidence was unavailable across these regions. The earlier prototype reported two weak halo cues before the grain control was added. Neither result establishes the true presence or absence of halos. No subjective inspection or reference alignment was performed. Next verify aligned same-grade pairs and native CAMBI against controlled gradients.

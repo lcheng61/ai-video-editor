@@ -1,7 +1,8 @@
-"""Evidence-first policy for phase one. No automatic grading approval."""
+"""Evidence-first policy for technical screening. No automatic grading approval."""
 
 import csv
 from color_engine.core import dump
+from .spatial import findings
 
 
 def evaluate(report):
@@ -75,6 +76,22 @@ def evaluate(report):
                         offset,
                         "Review start and end sync against the edit.",
                     )
+        if cfg["full_decode"] and scan["status"] == "pass":
+            for kind in ("spatial", "temporal"):
+                result = report[name][kind]
+                if result["status"] == "unavailable":
+                    flag(
+                        name + " " + kind,
+                        "warning",
+                        "low",
+                        result["reason"],
+                        "Check timing and native decode support.",
+                    )
+                elif name == "candidate":
+                    if kind == "spatial":
+                        issues.extend(findings(result, cfg["native_thresholds"]))
+                    else:
+                        issues.extend(result["events"])
         color = report[name]["color"]
         if color["status"] != "measured":
             flag(
@@ -143,8 +160,25 @@ def write(folder, r):
                 f"{c['input']} to {c['space']} · {len(c['frames'])} samples",
                 "\n".join(f"- {k} {v:.5f}" for k, v in c["summary"].items()),
             ]
+    for key in ("candidate", "reference"):
+        record = r.get(key) or {}
+        motion = record.get("temporal", {})
+        native = record.get("spatial", {})
+        if motion.get("status") == "measured":
+            lines += [
+                f"## {key.title()} motion",
+                f"{motion['frames']} frames · {motion['cut_count']} possible cuts · {len(motion['events'])} review intervals · {motion['omitted']} omitted",
+            ]
+        if native.get("status") == "measured":
+            lines += [
+                f"## {key.title()} native crop medians",
+                "\n".join(
+                    f"- {k} {v:.4f}" if v is not None else f"- {k} unavailable"
+                    for k, v in native["median"].items()
+                ),
+            ]
     lines += ["## Review"] + [
-        f"- {i['severity']} · {i['metric']} · {i['start'] if i['start'] is not None else 'file'} · {i['action']}"
+        f"- {i['severity']} · {i['metric']} · {str(i['start']) + '–' + str(i['end']) + ' s' if i['start'] is not None else 'file'} · {i['confidence']} confidence · {i['action']}"
         for i in r["issues"]
     ]
     lines += [

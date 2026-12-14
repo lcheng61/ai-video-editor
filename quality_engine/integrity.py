@@ -111,7 +111,7 @@ def inspect(path, checksum):
     return meta
 
 
-def decode(path, m):
+def decode(path, m, clock=None):
     """One pass over decoded frames. Hold only stream endpoints and 20 suspect intervals."""
     clocks = {
         s["index"]: dict(count=0, start=None, end=None, previous=None, missing=0)
@@ -148,6 +148,8 @@ def decode(path, m):
                 continue
             if state["start"] is None:
                 state["start"] = t
+            if index == m["index"] and clock is not None:
+                clock.write(f"{t - state['start']:.6f}\n")
             prev = state["previous"]
             if prev is not None and index == m["index"]:
                 dt = t - prev

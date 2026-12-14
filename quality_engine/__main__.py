@@ -11,9 +11,10 @@ import resource
 import subprocess
 import sys
 import time
+import tempfile
 
 from . import SKILL, VERSION
-from . import integrity, color, report
+from . import integrity, color, report, spatial, temporal
 from color_engine.registry import scan
 
 
@@ -118,16 +119,33 @@ def record(path, profile, cfg, a, items):
             decode=dict(status="fail", diagnostic=str(e) or "Missing video stream"),
             color=dict(status="unavailable", reason="Unreadable video"),
         )
-    audit = (
-        integrity.decode(path, m)
-        if cfg["full_decode"]
-        else dict(status="unavailable", reason="Quick mode")
-    )
+    audit = native = motion = dict(status="unavailable", reason="Quick mode")
+    if cfg["full_decode"]:
+        with tempfile.TemporaryFile(mode="w+t") as clock:
+            audit = integrity.decode(path, m, clock)
+            if audit["status"] == "pass":
+                try:
+                    motion = temporal.scan(path, clock, cfg)
+                except ValueError as exc:
+                    motion = dict(status="unavailable", reason=str(exc))
+                try:
+                    native = spatial.inspect(path, m, cfg["samples"])
+                except ValueError as exc:
+                    native = dict(status="unavailable", reason=str(exc))
+            else:
+                native = motion = dict(status="unavailable", reason="Decode errors")
     if audit["status"] == "fail":
         measurements = dict(status="unavailable", reason="Decode errors")
     else:
         measurements = color.analyze(path, m, profile, a.library, items, cfg["samples"])
-    return dict(path=str(path), metadata=m, decode=audit, color=measurements)
+    return dict(
+        path=str(path),
+        metadata=m,
+        decode=audit,
+        color=measurements,
+        spatial=native,
+        temporal=motion,
+    )
 
 
 def validate(a):
@@ -189,13 +207,13 @@ def validate(a):
         expected=spec,
         allow=allow,
         patches=patches,
-        sampling="Uniform bin midpoints, original video scaled to fit 480x480, RGB48",
+        sampling="Color bin midpoints, RGB48 within 480x480. Professional adds native crops at midpoints and a 160x90 scan at original cadence.",
         color_changes={},
         limits=[
-            "Phase 1 technical and sampled color screen only. No grade approval, perceptual similarity or scene accuracy.",
+            "Technical and artifact screen only. No grade approval, perceptual similarity or scene accuracy.",
             "Endpoint alignment cannot establish lip sync. Cadence cannot establish content duplication.",
             "Decoder RGB is bounded. Gamut flags only cover resulting display samples.",
-            "No native spatial artifact, aesthetic or artistic preservation verdict.",
+            "Native crops and temporal proxies can miss artifacts. No aesthetic or artistic verdict.",
         ],
     )
     if base and base["color"]["status"] == current["color"]["status"] == "measured":
@@ -203,6 +221,14 @@ def validate(a):
             v = current["color"]["summary"].get(k)
             if v is not None:
                 r["color_changes"][k] = dict(
+                    baseline=b, candidate=v, difference=v - b, status="descriptive"
+                )
+    r["spatial_changes"] = {}
+    if base:
+        for key, b in base.get("spatial", {}).get("median", {}).items():
+            v = current.get("spatial", {}).get("median", {}).get(key)
+            if v is not None and b is not None:
+                r["spatial_changes"][key] = dict(
                     baseline=b, candidate=v, difference=v - b, status="descriptive"
                 )
     issues = report.evaluate(r)
@@ -231,7 +257,9 @@ def validate(a):
         )
     r.update(
         issues=issues,
-        decision=dict(status=status, reason=reason, scope="Phase 1 only"),
+        decision=dict(
+            status=status, reason=reason, scope="Technical screening through Phase 2"
+        ),
         runtime_seconds=time.perf_counter() - start,
         peak_rss_bytes={
             key: resource.getrusage(kind).ru_maxrss

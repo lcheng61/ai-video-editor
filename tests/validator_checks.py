@@ -87,6 +87,24 @@ class Validator(unittest.TestCase):
         self.assertTrue((out / "frame_metrics.csv").exists())
         return json.loads((out / "quality_report.json").read_text())
 
+    def test_encoded_blackout(self):
+        clip = self.make(
+            "blackout",
+            "testsrc2=s=320x180:r=10:d=2",
+            vf="drawbox=color=black:t=fill:enable='between(n,7,9)'",
+        )
+        r = self.cli("validate", clip, "--profile", "rec709", "--samples", "2")
+        b = next(i for i in r["issues"] if i["metric"] == "black_interval")
+        self.assertAlmostEqual(b["start"], 0.7)
+        self.assertAlmostEqual(b["end"], 1.0)
+        self.assertEqual(r["decision"]["status"], "HUMAN_REVIEW_REQUIRED")
+        self.assertEqual(r["candidate"]["temporal"]["frames"], 20)
+
+    def test_vfr_temporal(self):
+        r = self.cli("validate", self.vfr, "--profile", "rec709", "--samples", "2")
+        self.assertEqual(r["candidate"]["temporal"]["frames"], 23)
+        self.assertEqual(r["candidate"]["metadata"]["timing"], "variable")
+
     def test_integrity(self):
         before = hashlib.sha256(self.master.read_bytes()).hexdigest()
         spec = self.root / "spec.json"
@@ -115,6 +133,8 @@ class Validator(unittest.TestCase):
         )
         a = r["candidate"]
         self.assertEqual(a["decode"]["status"], "pass")
+        self.assertEqual(a["temporal"]["frames"], 24)
+        self.assertEqual(len(a["spatial"]["frames"]), 3)
         self.assertEqual(a["metadata"]["frame_count"], 24)
         self.assertEqual(a["metadata"]["timing"], "constant")
         self.assertEqual(a["metadata"]["chroma"], "4:2:0")
@@ -267,6 +287,129 @@ class Validator(unittest.TestCase):
         self.assertAlmostEqual(patches(dict(x, measured=x["reference"]))["mean"], 0)
         with self.assertRaises(ValueError):
             patches(dict(x, space="D-Log"))
+
+
+class ArtifactChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from quality_engine import SKILL
+
+        cls.cfg = json.loads((SKILL / "configs/professional.json").read_text())
+        cls.texture = (
+            np.random.default_rng(7)
+            .uniform(60, 170, (90, 160, 1))
+            .astype(np.float32)
+            .repeat(3, axis=2)
+        )
+
+    def run_stream(self, images):
+        from quality_engine import temporal
+
+        return temporal.inspect(
+            ((i / 10, img.astype(np.float32)) for i, img in enumerate(images)), self.cfg
+        )
+
+    def events(self, images):
+        return {r["metric"]: r for r in self.run_stream(images)["events"]}
+
+    def test_motion_and_pause(self):
+        pan = [np.roll(self.texture, i, axis=1) for i in range(12)]
+        self.assertEqual(self.events(pan), {})
+        hold = self.events(pan[:5] + [pan[4]] * 6 + pan[5:])
+        self.assertEqual(hold["freeze"]["start"], 0.4)
+        self.assertEqual(hold["freeze"]["end"], 1.1)
+        self.assertIn("duplicate", self.events(pan[:5] + [pan[4]] + pan[5:]))
+
+    def test_black_and_fade(self):
+        x = self.texture
+        self.assertIn("black_interval", self.events([x] * 4 + [x * 0] * 3 + [x] * 3))
+        self.assertFalse(self.events([x * v for v in np.linspace(1, 0, 24)]))
+        self.assertFalse(self.events([x * 0] * 20))
+
+    def test_pulses(self):
+        x = self.texture
+        self.assertIn("flicker", self.events([x + 24 * (i % 2) for i in range(8)]))
+        self.assertIn(
+            "color_pulse",
+            self.events([x + [25 * (i % 2), 0, -25 * (i % 2)] for i in range(9)]),
+        )
+        change = self.events([x] * 5 + [x + 50] * 5)
+        self.assertEqual(change["exposure_step"]["severity"], "informational")
+        self.assertNotIn("flicker", change)
+        self.assertIn("color_step", self.events([x] * 4 + [x + [30, 0, -30]] * 5))
+
+    def test_intentional_styles(self):
+        import cv2
+
+        x = self.texture
+        for scene in [
+            x * 0.1,
+            x + [40, 10, -30],
+            x * 0.75 + 35,
+            x + [10, 25, -10],
+            cv2.GaussianBlur(x, (0, 0), 2),
+        ]:
+            self.assertFalse(self.events([scene] * 10))
+        other = np.flip(x, axis=0)
+        result = self.run_stream([x] * 5 + [other] * 6)
+        self.assertEqual(result["cut_count"], 1)
+        self.assertFalse(result["events"])
+
+    def test_detail_and_color_only_banding(self):
+        from quality_engine.spatial import measure
+        import cv2
+
+        x = cv2.GaussianBlur(self.texture, (0, 0), 0.9)
+        soft = cv2.GaussianBlur(x, (0, 0), 3)
+        self.assertIn("detail_drop", self.events([x] * 6 + [soft] * 6))
+        steps = np.tile(np.round(np.linspace(-0.3, 0.3, 256) * 16) / 16, (256, 1))
+        rgb = 0.5 + steps[..., None] * [1, -0.2126 / 0.7152, 0]
+        self.assertGreater(measure(rgb)["banding"], 0.018)
+
+    def test_texture_and_noise(self):
+        from quality_engine.spatial import measure
+
+        rng = np.random.default_rng(11)
+        grain = (
+            rng.normal(0.5, 0.04, (256, 256, 1)).astype(np.float32).repeat(3, axis=2)
+        )
+        m = measure(grain)
+        self.assertGreater(m["noise"], 4)
+        self.assertIsNone(m["halo"])
+        self.assertLess(m["banding"], 0.018)
+        frames = [
+            self.texture + rng.normal(0, 10, self.texture.shape) for _ in range(10)
+        ]
+        self.assertEqual(
+            self.events(frames)["temporal_noise"]["severity"], "informational"
+        )
+
+    def test_native_signals(self):
+        from quality_engine.spatial import measure, regions
+        import cv2
+
+        self.assertEqual(len(regions(3840, 2160)), 3)
+        rng = np.random.default_rng(2)
+
+        def metrics(y):
+            return measure(np.repeat(y[..., None], 3, axis=2))
+
+        ramp = np.tile(np.linspace(0.1, 0.9, 256), (256, 1))
+        self.assertLess(metrics(ramp)["banding"], 0.001)
+        self.assertGreater(metrics(np.round(ramp * 16) / 16)["banding"], 0.018)
+        blocks = cv2.resize(
+            rng.uniform(0.15, 0.85, (32, 32)), (256, 256), interpolation=0
+        )
+        self.assertGreater(metrics(blocks)["blocking"], 1.5)
+        bars = np.tile(np.arange(256) % 24 < 12, (256, 1)) * 0.5 + 0.25
+        self.assertEqual(metrics(bars)["halo"], 0)
+        self.assertGreater(
+            metrics(bars + (bars - cv2.GaussianBlur(bars, (0, 0), 1)) * 0.8)["halo"],
+            0.7,
+        )
+        soft = metrics(cv2.GaussianBlur(bars, (0, 0), 3))
+        self.assertLess(soft["sharpness"], 0.18)
+        self.assertLess(soft["detail"], metrics(bars)["detail"])
 
 
 if __name__ == "__main__":
