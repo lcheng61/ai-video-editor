@@ -30,3 +30,5 @@ For an independent technical screen of a local rendered file use [Video Quality 
 Run `.venv/bin/python3 -m color_engine.cli adaptive-lut clip.mp4 --look Original/teal-orange.cube --closed-loop --max-attempts 5 --budget-seconds 300` with a compatible installed look. This combines adaptive-lut and video-quality-validator. Read validation_decision.md and validation_decision.json before using grade.cube. A successful batch item can contain the original grade when improvement is uncertain. Validate any rendered export separately.
 
 Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ClosedLoopChecks`.
+
+For a five-way blind comparison on separate calibration and evaluation sets, run `.venv/bin/python3 -m color_engine.study prepare --help`. This uses video-quality-validator measurements independently of optimizer losses. The study compares in-memory grades and never updates optimization settings or approves exports. Follow the README preference workflow. Only the human reviewer may supply real votes.

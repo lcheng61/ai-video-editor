@@ -157,3 +157,7 @@ Added advanced_ai mode, bounded preview reuse, sequential Swift inference, CPU f
 ## Phase 7 follow-up · External models
 
 Installed and tested DOVER, FAST-VQA-B and MUSIQ KonIQ locally in an isolated environment. Added explicit model selection for validation, comparisons, batch and synthetic CPU versus MPS benchmarking. All three ran on DJI 0352 and the moving fixture. See docs/local-vqa.md for license limits, shared technical weights and reproduction steps. All 55 validator tests and repository checks passed with the installed 26.5 SDK. The default 27.2 SDK lacks the SwiftUI macro needed by Compare.swift. No system toolchain change was made. Real preference calibration remains pending.
+
+## Phase 8 · Blind pilot prepared
+
+Implemented prepare, freeze and score in color_engine.study. Generated local Teal and Orange comparisons on eight original 4K clips, five for calibration and three for evaluation. Three new tests passed and all 58 validator tests passed with the installed 26.5 SDK. No new dependencies. Human votes are pending. Expand to about 20 independent clips with scene tags and balanced profile coverage before drawing conclusions. See README.md and TEST_REPORT.md.

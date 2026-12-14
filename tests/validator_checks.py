@@ -1211,7 +1211,7 @@ class OptionalVision(unittest.TestCase):
         with patch.object(
             ai, "environment", return_value=dict(system="Linux", macos="", swiftc=None)
         ):
-            with patch("quality_engine.perceptual.installed",return_value=False):
+            with patch("quality_engine.perceptual.installed", return_value=False):
                 report = ai.benchmark()
             self.assertEqual(report["models"]["MUSIQ"]["status"], "unavailable")
             for run in report["runs"]:
@@ -1423,6 +1423,144 @@ class ExternalModels(unittest.TestCase):
             result = np.load(root / "fragments.npy")
             self.assertEqual(result.shape, (4, 32, 224, 224, 3))
             self.assertTrue(124 <= result.mean() <= 129)
+
+
+class BlindStudy(unittest.TestCase):
+    def test_groups(self):
+        from color_engine.study import manifest
+        from types import SimpleNamespace
+
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            a, b = p / "one_D.mp4", p / "two_D.mp4"
+            a.write_bytes(b"same")
+            b.write_bytes(b"same")
+            with self.assertRaisesRegex(ValueError, "Duplicate content"):
+                manifest(SimpleNamespace(calibration=[a], evaluation=[b], suffix="_D"))
+
+    def test_votes(self):
+        from color_engine import study
+        from unittest.mock import patch
+
+        rows = [
+            dict(
+                id=k,
+                look="example",
+                group=k,
+                choices={
+                    "A": {"modes": ["original", "faithful"]},
+                    "B": {"modes": ["adaptive"]},
+                },
+                prediction="original",
+            )
+            for k in study.GROUPS
+        ]
+
+        def vote(group, c):
+            return dict(study=study.study_id(rows), group=group, votes={group: c})
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(study, "read_rows", return_value=rows),
+            patch.object(study, "page"),
+            patch("builtins.print"),
+        ):
+            root = Path(tmp)
+            for invalid in [
+                vote("evaluation", "A"),
+                vote("calibration", "skip"),
+                vote("calibration", "C"),
+            ]:
+                with self.assertRaises(ValueError):
+                    study.apply_votes(root, "freeze", invalid)
+            study.apply_votes(root, "freeze", vote("calibration", "B"))
+            with self.assertRaises(ValueError):
+                study.apply_votes(root, "freeze", vote("calibration", "A"))
+            study.apply_votes(root, "score", vote("evaluation", "A"))
+            result = json.loads((root / "agreement.json").read_text())
+            self.assertEqual(
+                result["agreement"], dict(machine=1.0, original=1.0, calibrated=0.0)
+            )
+            with self.assertRaises(FileExistsError):
+                study.apply_votes(root, "score", vote("evaluation", "B"))
+
+    def test_pilot(self):
+        from color_engine.designer import create
+        from color_engine import study
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            look = create(root, "natural", 17)
+            paths = []
+            for i in range(2):
+                path = root / f"{i}_D.mp4"
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        f"testsrc2=s=160x90:r=24:d={i + 2}",
+                        path,
+                    ],
+                    check=True,
+                )
+                paths.append(path)
+            dest = root / "study"
+            cmd = [
+                sys.executable,
+                "-m",
+                "color_engine.study",
+                "prepare",
+                "--calibration",
+                paths[0],
+                "--evaluation",
+                paths[1],
+                "--profile",
+                "rec709",
+                "--library",
+                root,
+                "--look",
+                look.name,
+                "--mode",
+                "quick",
+                "--out",
+                dest,
+            ]
+            for args in (cmd, cmd + ["--resume"]):
+                run = subprocess.run(args, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+            rows = study.read_rows(dest)
+            self.assertEqual(len(rows), 2)
+            html = (dest / "calibration.html").read_text()
+            self.assertNotIn(rows[1]["id"], html)
+            self.assertNotIn("faithful", html)
+            self.assertFalse((dest / "evaluation.html").exists())
+            for row in rows:
+                self.assertEqual(set(row["metrics"]), set(study.MODES))
+                self.assertTrue(
+                    all(
+                        abs(a - b) > 1.5 / 24
+                        for a in row["profiling"]
+                        for b in row["independent"]
+                    )
+                )
+            for action, row in zip(("freeze", "score"), rows):
+                data = dict(
+                    study=study.study_id(rows),
+                    group=row["group"],
+                    votes={row["id"]: "A"},
+                )
+                votes = root / "vote.json"
+                votes.write_text(json.dumps(data))
+                subprocess.run(
+                    [sys.executable, "-m", "color_engine.study", action, dest, votes],
+                    check=True,
+                    capture_output=True,
+                )
+            self.assertTrue((dest / "agreement.json").exists())
 
 
 if __name__ == "__main__":

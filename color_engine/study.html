@@ -1,0 +1,51 @@
+<!doctype html><html lang=en><meta charset=utf-8>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Blind color review</title>
+<style>
+body{background:#101315;color:#e5e8e7;font:16px/1.5 system-ui;margin:3vw}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:12px}h1{margin:0;font-size:28px}header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0}header span{margin-left:auto}button{background:#222a30;color:inherit;border:2px solid transparent;border-radius:8px;font:inherit;padding:8px 14px;cursor:pointer}button[aria-pressed=true]{border-color:#67e3b8;color:#8defcb}button:disabled{opacity:.4;cursor:default}img{display:block;width:100%;margin:6px 0}strong{color:#76e1bd}p{max-width:78ch;color:#bcc8ca}#save{background:#83eaca;color:#101315}
+</style>
+<header><h1>Blind color review</h1><span id=progress></span><button id=save>Export votes</button></header>
+<p>Pick the treatment you would keep across all three moments. Switch timestamps to compare the same frame. Identical previews appear once. Choose Skip if you have no preference.</p>
+<nav><button id=prev>Previous</button><strong id=clip></strong><button id=next>Next</button><button id=skip>Skip</button></nav>
+<nav id=times></nav><main id=choices></main><p id=notice></p>
+<script>
+const data=/*DATA*/, el=id=>document.getElementById(id),key=data.study+data.group
+let index=0,moment=0,votes={}
+try{votes=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+function choose(label){
+ votes[data.cards[index].id]=label
+ try{localStorage.setItem(key,JSON.stringify(votes))}catch{el('notice').textContent='Keep this tab open until you export.'}
+ show()
+}
+function show(){
+ const current=data.cards[index],done=data.cards.filter(c=>votes[c.id]).length
+ el('progress').textContent=data.group+' · '+done+' of '+data.cards.length+' reviewed'
+ el('clip').textContent='Clip '+(index+1)
+ el('save').disabled=done!==data.cards.length||!Object.values(votes).some(x=>x!=='skip')
+ el('prev').disabled=index===0
+ el('next').disabled=index===data.cards.length-1
+ el('skip').setAttribute('aria-pressed',votes[current.id]==='skip')
+ el('times').replaceChildren()
+ current.times.forEach((t,i)=>{
+ const b=document.createElement('button'); b.textContent=t.toFixed(2)+' s';b.setAttribute('aria-pressed',i===moment)
+ b.onclick=()=>{moment=i;show()};el('times').append(b)
+ })
+ el('choices').replaceChildren()
+ for(const [label,hash] of Object.entries(current.options)){
+  const b=document.createElement('button'),img=new Image()
+  b.textContent='Option '+label;b.setAttribute('aria-pressed',votes[current.id]===label)
+  img.alt='Option '+label;img.src=current.id+'/'+hash+'-'+moment+'.png'
+  b.append(img);b.onclick=()=>choose(label);el('choices').append(b)
+ }
+}
+el('prev').onclick=()=>{index--;moment=0;show()}
+el('next').onclick=()=>{index++;moment=0;show()}
+el('skip').onclick=()=>choose('skip')
+el('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({study:data.study,group:data.group,votes})],{type:'application/json'}))
+ a.download=data.group+'-votes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+show()
+</script></html>

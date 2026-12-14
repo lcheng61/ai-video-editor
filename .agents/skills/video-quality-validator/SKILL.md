@@ -79,3 +79,13 @@ With the isolated installation described in docs/local-vqa.md, run
 ```
 
 For batch, supply a directory to batch with the same options. Never install weights during validation. Use only for approved noncommercial evaluation. Confirm each requested model status under candidate_models in ai_quality.json. DOVER technical and FAST-VQA share learned parameters. Disclose missing inputs, device retries and sample limitations. Keep outputs advisory. Run `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ExternalModels`.
+
+## Blinded preference study
+
+Use the sibling adaptive-lut study command with disjoint calibration and evaluation sources. For example
+
+```bash
+.venv/bin/python3 -m color_engine.study prepare --calibration ~/workplace/videos --evaluation ~/workplace/videos2 --look Original/teal-orange.cube --out reports/study
+```
+
+Open calibration.html locally. Only the reviewer chooses options. See README.md for freezing votes and scoring evaluation. Keep study.json, metrics.json and the mode mapping hidden from the reviewer until voting ends. Never represent missing votes as agreement. Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k BlindStudy`.

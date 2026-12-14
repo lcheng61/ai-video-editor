@@ -325,3 +325,39 @@ open reports/three-local/review.html
 ```
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
+
+## Phase 8 blind preference study
+
+1. Choose independent sets of original clips. Keep takes from the same scene together and avoid trimmed copies. Include similar lighting and camera profiles in both sets when possible. The target is about 20 originals. This example uses two local directories and a single installed look. Choose a fresh output path.
+
+```bash
+source .venv/bin/activate
+python3 -m color_engine.study prepare \
+  --calibration "$HOME/workplace/videos" \
+  --evaluation "$HOME/workplace/videos2" \
+  --look Original/teal-orange.cube --out reports/my-study
+open reports/my-study/calibration.html
+```
+
+Each group takes one or more files or directories. The default suffix is _D. Use `--suffix ""` for all supported videos. The default recording profile is auto. Use `--profile rec709` only for confirmed display inputs across both groups. Resume interrupted work by adding `--resume` to the same prepare command. Changed settings require a fresh folder. Content hashes catch exact duplicates. Different encodings or trims of the same footage need manual grouping.
+
+2. On each clip, inspect three timestamps. Choose the option you would keep across the clip or click Skip. Each option uses the same source frames. The viewer groups identical 16-bit preview sets. The number of distinct options can vary. Review every clip and select at least one preference. Click **Export votes**. Keep the machine results and files other than the review pages closed until both stages are complete.
+
+3. Freeze calibration and open the evaluation set. Replace the study folder below if necessary. Use the actual downloaded JSON paths if your browser renamed either file.
+
+```bash
+study=reports/my-study
+python3 -m color_engine.study freeze "$study" "$HOME/Downloads/calibration-votes.json"
+open "$study/evaluation.html"
+```
+
+4. Review the remaining clips, export the second vote file, then run
+
+```bash
+python3 -m color_engine.study score "$study" "$HOME/Downloads/evaluation-votes.json"
+cat "$study/agreement.json"
+```
+
+The report compares your selections with three predictions. One is a fixed mode chosen from calibration votes, another is the independent technical and style rule, and the third always retains the original look. Agreement is the fraction of reviewed evaluation clips where the predicted mode produced the chosen preview. Skips are excluded. Each matching mode gets credit when previews coincide. Freeze locks the preference rule. Score writes a single result and refuses to overwrite it. To run a new experiment, use a new folder and reserve new evaluation footage.
+
+This pilot uses stills and in-memory transformations. It does not render final videos, modify defaults, train a neural network, or establish export quality. The look may be an original design rather than a licensed professional reference. All files remain local.
