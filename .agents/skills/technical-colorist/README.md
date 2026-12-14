@@ -52,7 +52,7 @@ Run from the project root after setup. Existing environments need `.venv/bin/pyt
 {"role":"creative","input":"Rec.709","source":"My studio","version":"1.0","license":"Private"}
 ```
 
-For a verified DJI conversion of a different version, use `role` of `technical` or `combined`, `source` of `DJI`, `baseline` of `true`, exact camera `model` and exact `input` (`D-Log`, `D-Log M` or `D-Log 2`). Verify the source before marking a baseline. A checksum detects changes, not authenticity. The Pocket 4 D-Log file cannot serve as a Pocket 4P D-Log conversion. A missing baseline fails just that clip.
+For a verified DJI conversion of a different version, use `role` of `technical` or `combined`, `source` of `DJI`, `baseline` of `true`, exact camera `model` and exact `input` (`D-Log`, `D-Log M` or `D-Log 2`). Verify the source before marking a baseline. A checksum detects changes, not authenticity. The Pocket 4 D-Log file cannot serve as a Pocket 4P D-Log conversion. Without interactive preview a missing baseline fails just that clip.
 
 ## Automatic profiles and local LUT library
 
@@ -79,6 +79,19 @@ For a verified DJI conversion of a different version, use `role` of `technical` 
    ```
 
 4. Open `batch.json` under the printed `reports/color-<timestamp>` directory. Each successful entry lists the detected recording mode, camera model and selected input LUT. Check errors for missing conversions, conflicts, HDR or unknown profiles. Other clips continue. Explicit `--out` paths must be new.
+
+## Preview when a conversion is missing
+
+Run from the repository root with auto detection. `--advise` alone writes reports and never opens a window.
+
+```sh
+.venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "$HOME/workplace/videos2" --suffix _D --recommend --preview
+```
+
+1. When a declared Log profile has no conversion, the viewer plays the original and shows the camera model, recording mode and a warning. Up to three unique technical candidates for that Log variant appear alongside the same original still. Scroll horizontally for more panels.
+2. Check candidates and choose **Compare selected** or **Load conversion** to inspect a local cube. Known camera mismatches are preview-only. Different Log variants, creative LUTs and combined looks cannot be substituted. For an unlabelled cube verify the exact camera and input mode with the supplier.
+3. Only for a verified match, use **Confirm** then **Save and grade**. This registers the cube for future clips with that model and recording profile and opens the normal controls in the same window. Visual appearance cannot prove compatibility.
+4. **Skip clip** or closing the window continues the batch. The report records `status: skipped` and temporary media is removed. No LUT or graded video is written for the skipped clip.
 
 ## Confirm the source profile
 

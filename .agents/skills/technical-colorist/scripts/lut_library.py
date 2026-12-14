@@ -50,16 +50,20 @@ def register(root, model, mode, source):
     return target
 
 
+class MissingConversion(ValueError):
+    pass
+
+
 def resolve(root, model, mode):
     if not model:
-        raise ValueError(f"{mode} detected without a camera model. Use --profile log --input-lut with a verified conversion.")
+        raise MissingConversion(f"{mode} detected without a camera model. Use --profile log --input-lut with a verified conversion.")
     target = entry(root, model, mode)
     if not target.is_file() and entry(root/"camera-conversions", model, mode).is_file():
         return resolve(root/"camera-conversions", model, mode)
     if not target.is_file():
         example = shlex.join([".venv/bin/python3", ".agents/skills/technical-colorist/scripts/lut_library.py",
                               "--library", str(root), "--model", model, "--mode", mode, "/path/to/file.cube"])
-        raise ValueError(f"Missing {model} {mode} to Rec.709 LUT in {root}. "
+        raise MissingConversion(f"Missing {model} {mode} to Rec.709 LUT in {root}. "
                          f"Register the matching cube with {example}")
     try:
         record = json.loads(target.read_text())

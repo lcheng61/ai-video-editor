@@ -40,3 +40,5 @@ Register only a user-confirmed or manufacturer-verified camera-to-Rec.709 conver
 ## Central LUT workflow
 
 Follow [the library guide](README.md#central-lut-library). Discover local cubes recursively with `.venv/bin/python3 .agents/skills/technical-colorist/scripts/lut_library.py --list`. Use --lut, repeated --compare-lut, --intensity 0..1 and --selections for per-clip choices. Do not route combined LUTs through the creative slot. Use the exact DJI baseline for Codebater comparisons, with both transforms receiving original D-Log 2. Never conflate camera models or Log variants. Keep unknown licensing explicit. OpenColorIO and FFmpeg run locally without model calls. The optional ProRes output is a separate 10-bit file.
+
+With --preview and auto detection, missing declared Log conversions open original playback and candidate review. Only the user can confirm and store a verified same-profile camera conversion in the viewer. A known camera mismatch is preview-only. Distinguish skipped clips from completed grades in batch.json. Without --preview, preserve missing conversion errors.

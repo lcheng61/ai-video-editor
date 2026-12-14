@@ -99,3 +99,9 @@ Full verify.sh passed, including synthetic mixed profiles, altered cubes and out
 Technical Colorist now scans ~/LUTs recursively, records provenance and checksums, separates input conversions from combined and Rec.709 looks, and uses OpenColorIO and FFmpeg tetrahedral interpolation. Batch JSON selections and the native viewer support per-clip intensity and same-frame comparisons. Optional ProRes HQ export uses 10-bit samples at source resolution.
 
 The local inventory contains 27 files with 26 unique hashes. The renamed D-Log copy matches the Pocket 4 file. Pocket 4P D-Log remains without a matching conversion. The Mac smoke test opened an original, the DJI D-Log 2 reference and two community looks on a synthetic frame. The full verify.sh suite passed, including cube validation, interpolation, color order, mixed profiles, source checksums and 4K 10-bit export. No vendor LUTs or footage are included in Git.
+
+## Missing conversion review
+
+Interactive auto mode now plays an original excerpt when a declared Log conversion is missing. The viewer compares candidate stills, excludes other Log variants, restricts camera mismatches to preview and requires explicit confirmation before saving a compatible pairing. Skip removes temporary media and advances the batch. Advice-only and unattended runs keep their missing-conversion errors.
+
+The full suite passed. A self-closing native test played synthetic footage and a scripted review verified temporary previews for all three videos2 clips without registering a LUT. Disabled inherited drop-frame timecode on the 24 fps preview and verified the resulting six-second proxy.

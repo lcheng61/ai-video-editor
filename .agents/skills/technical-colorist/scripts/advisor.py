@@ -15,7 +15,7 @@ from dimensions import spatial
 from metadata import command
 from quality import collect, MODES, WEIGHTS
 from recording import declared, normalized
-from lut_library import LOGS, resolve
+from lut_library import LOGS, resolve, MissingConversion
 from catalog import baseline, checked
 
 
@@ -72,7 +72,12 @@ def capture(path, info, args):
             if official:
                 args.input_lut, args.camera = Path(official["path"]), checked(official)
             else:
-                args.input_lut, args.camera = resolve(args.library, model, mode)
+                try:
+                    args.input_lut, args.camera = resolve(args.library, model, mode)
+                except MissingConversion:
+                    if not args.preview:
+                        raise
+                    args.missing = True
             args.profile = "log"
         elif mode in ("Rec.709", "Normal"):
             args.profile = "rec709"

@@ -8,6 +8,10 @@ struct Plan: Codable {
     let lut, strip: String
     let intensity: Double
     let error: String?
+    let missing: Bool?
+    let camera: String?
+    let eligible: [String]?
+    let labels: [String: String]?
     let wb: Bool
     let adjustments: [String: Double]
 }
@@ -37,6 +41,7 @@ struct Playback: NSViewRepresentable {
 struct Comparison: View {
     @State var plan = initial
     @State var busy = false
+    @State var confirmation = ""
     @State var style = initial.style
     @State var creative = initial.creative
     @State var wb = initial.wb
@@ -52,6 +57,10 @@ struct Comparison: View {
     func apply(_ look: String, clean: Bool = false) {
         let change: [String: Any] = ["style": look, "creative": clean ? "" : creative,
                                      "comparisons": comparisons, "lut": clean ? "" : lut, "intensity": intensity, "wb": clean ? false : wb, "adjustments": values]
+        send(change)
+    }
+
+    func send(_ change: [String: Any]) {
         guard !busy else { return }
         let changedStrip = comparisons != plan.comparisons
         busy = true
@@ -63,6 +72,12 @@ struct Comparison: View {
             DispatchQueue.main.async {
                 busy = false
                 plan = next
+                if next.missing == true {
+                    comparisons = next.comparisons
+                    stripImage = next.strip.isEmpty ? nil : NSImage(contentsOfFile: next.strip)
+                    player.play()
+                    return
+                }
                 guard next.error == nil else { return }
                 style = next.style
                 creative = next.creative
@@ -70,7 +85,7 @@ struct Comparison: View {
                 intensity = next.intensity
                 comparisons = next.comparisons
                 stripImage = next.strip.isEmpty ? nil : NSImage(contentsOfFile: next.strip)
-                if changedStrip { showLooks = stripImage != nil }
+                if changedStrip || stripImage == nil { showLooks = stripImage != nil }
                 wb = next.wb
                 custom = next.style == "adjusted"
                 values = next.adjustments
@@ -81,6 +96,62 @@ struct Comparison: View {
     }
 
     var body: some View {
+        if plan.missing == true { conversionReview } else { grading }
+    }
+
+    var conversionReview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Original · " + (plan.camera ?? "")).font(.headline)
+            Text(plan.details).foregroundColor(.orange)
+            Playback().frame(minHeight: 140)
+            if let image = stripImage {
+                ScrollView(.horizontal) {
+                    Image(nsImage: image).resizable().scaledToFit().frame(height: 190)
+                }
+            }
+            if let error = plan.error { Text(error).foregroundColor(.red).lineLimit(2) }
+            Text("Confirm only a verified camera conversion. A visual match alone cannot establish compatibility.")
+                .font(.callout)
+            ScrollView {
+                ForEach(plan.options, id: \.self) { key in
+                    HStack {
+                        Toggle(key, isOn: Binding(get: { comparisons.contains(key) }, set: { enabled in
+                            if enabled { comparisons.append(key) } else { comparisons.removeAll { $0 == key } }
+                        })).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(plan.labels?[key] ?? "")
+                        if plan.eligible?.contains(key) == true {
+                            Button("Confirm…") { confirmation = key }
+                                .disabled(!plan.comparisons.contains(key) || !comparisons.contains(key))
+                        } else {
+                            Text("Camera mismatch or unknown · preview only").foregroundColor(.orange)
+                        }
+                    }
+                }
+            }.frame(height: 90)
+            HStack {
+                Button("Load conversion…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
+                    if panel.runModal() == .OK, let url = panel.url { send(["load": url.path]) }
+                }
+                Button("Compare selected") { send(["comparisons": comparisons]) }
+                if busy { ProgressView("Updating preview…").controlSize(.small) }
+                Spacer()
+                Button("Skip clip") { app.terminate(nil) }
+            }
+        }.padding().disabled(busy)
+        .alert("Save conversion for " + (plan.camera ?? "") + "?", isPresented: Binding(
+            get: { !confirmation.isEmpty }, set: { if !$0 { confirmation = "" } }),
+            presenting: confirmation) { key in
+                Button("Cancel", role: .cancel) {}
+                Button("Save and grade") { send(["confirm": key]) }
+            } message: { key in
+                Text("Confirm you verified this exact camera and Log variant. This choice applies to this clip and future matching clips.\n" + key)
+            }
+    }
+
+    var grading: some View {
         VStack(spacing: 10) {
             if showLooks, let image = stripImage {
                 ScrollView(.horizontal) {
@@ -182,5 +253,5 @@ let observer = NotificationCenter.default.addObserver(forName: NSWindow.willClos
     object: window, queue: .main) { _ in app.terminate(nil) }
 window.makeKeyAndOrderFront(nil)
 app.activate(ignoringOtherApps: true)
-if initial.strip.isEmpty { player.play() }
+if initial.missing == true || initial.strip.isEmpty { player.play() }
 app.run()

@@ -71,6 +71,15 @@ def mix(source, base, meta, cube, strength):
     return np.clip(base + strength * (np.clip(converted, 0, 1) - base), 0, 1)
 
 
+def tile(title, x):
+    pixels = np.rint(np.clip(x[:, :, ::-1], 0, 1)*65535).astype(np.uint16)
+    tile = cv2.copyMakeBorder(pixels, 36, 0, 2, 2, cv2.BORDER_CONSTANT)
+    scale = min(.55, pixels.shape[1]/max(1, cv2.getTextSize(title, 0, 1, 1)[0][0]+20))
+    label = np.zeros(tile[:36].shape, dtype=np.uint8)
+    cv2.putText(label, title, (6, 23), 0, scale, (255,)*3, 1)
+    tile[:36] = label.astype(np.uint16)*257
+    return tile
+
 def comparison(folder, source, args):
     if not args.compare_lut:
         return []
@@ -79,13 +88,7 @@ def comparison(folder, source, args):
     records = []
 
     def add(title, x):
-        pixels = np.rint(np.clip(x[:, :, ::-1], 0, 1)*65535).astype(np.uint16)
-        tile = cv2.copyMakeBorder(pixels, 36, 0, 2, 2, cv2.BORDER_CONSTANT)
-        scale = min(.55, pixels.shape[1]/max(1, cv2.getTextSize(title, 0, 1, 1)[0][0]+20))
-        label = np.zeros(tile[:36].shape, dtype=np.uint8)
-        cv2.putText(label, title, (6, 23), 0, scale, (255,)*3, 1)
-        tile[:36] = label.astype(np.uint16)*257
-        tiles.append(tile)
+        tiles.append(tile(title, x))
 
     add("Original", source)
     add("DJI baseline" if args.base and args.base["source"] == DJI else

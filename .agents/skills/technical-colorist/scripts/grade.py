@@ -1,4 +1,5 @@
 """Build a local 33-point LUT using camera tags or a confirmed profile."""
+from contextlib import ExitStack, nullcontext
 from datetime import datetime
 from functools import lru_cache
 import hashlib
@@ -22,6 +23,7 @@ from advisor import analyze, explain, capture
 from lut_library import DEFAULT
 from catalog import discover
 from looks import prepare, select, mix, comparison
+from fallback import review_missing
 
 PRESETS = json.loads(Path(__file__).with_name("presets.json").read_text())
 
@@ -110,11 +112,14 @@ def apply_change(change, args, styles, folder):
     return updated
 
 
-def review_grade(path, folder, report, start, args, styles):
+def open_viewer():
+    return subprocess.Popen([viewer(True)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+
+def review_grade(path, folder, report, start, args, styles, active=None):
     motion(path, folder, start)
     # Each line is one plan or one response. Keep the same player for this clip.
-    with tempfile.TemporaryDirectory(dir=folder) as tmp, subprocess.Popen(
-            [viewer(True)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as ui:
+    with tempfile.TemporaryDirectory(dir=folder) as tmp, (nullcontext(active) if active else open_viewer()) as ui:
         staging = Path(tmp)
         error = None
         try:
@@ -160,7 +165,22 @@ def review_grade(path, folder, report, start, args, styles):
 
 def grade(path, folder, report, args):
     args = copy(args)
+    args.missing = False
     settings = capture(path, report["metadata"], args)
+    with ExitStack() as stack:
+        active = None
+        if args.missing:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory(dir=folder))
+            active = stack.enter_context(open_viewer())
+            if not review_missing(path, report["metadata"], args, Path(tmp).resolve(), active):
+                skipped = dict(status="skipped", reason="No camera conversion confirmed",
+                               camera_model=args.model, recording_mode=args.recording_mode)
+                report.update(skipped)
+                return skipped
+        return grade_confirmed(path, folder, report, args, settings, active)
+
+
+def grade_confirmed(path, folder, report, args, settings, active):
     prepare(args, path)
     args.conversion = "tetra-" + args.base["sha256"] if args.base else "source"
     routing = dict(baseline=args.base, camera_model=args.model, recording_mode=args.recording_mode, profile=args.profile,
@@ -186,7 +206,7 @@ def grade(path, folder, report, args):
             args.preset = styles[args.style]
     start = render(path, folder, report, args)
     if args.preview:
-        review_grade(path, folder, report, start, args, styles)
+        review_grade(path, folder, report, start, args, styles, active)
     if args.export_10bit:
         export(path, folder)
         report["grade"]["export"] = "graded.mov"
