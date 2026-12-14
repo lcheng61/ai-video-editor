@@ -603,5 +603,244 @@ class EncodingChecks(unittest.TestCase):
         )
 
 
+class ArtisticChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from quality_engine import SKILL, style
+        from color_engine.designer import create
+
+        cls.temp = TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.root = Path(cls.temp.name)
+        cls.limits = json.loads((SKILL / "configs/artistic.json").read_text())
+        cls.x, cls.distance = style.probes()
+        cls.look = create(cls.root, "teal-orange", 33)
+        cls.source = cls.root / "synthetic.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=192x108:r=24:d=3",
+                "-c:v",
+                "libx264",
+                "-colorspace",
+                "bt709",
+                "-color_range",
+                "tv",
+                cls.source,
+            ],
+            check=True,
+        )
+
+    def compare(self, a, b):
+        from quality_engine import style
+
+        return style.compare(self.x, a, b, self.distance, self.limits)
+
+    def test_original_and_tint(self):
+        from color_engine.core import Table
+
+        x = Table(self.look)(self.x)
+        self.assertEqual(self.compare(x, x)["status"], "preserved")
+        self.assertIn("neutral_cast", self.compare(x, x + [0.05, 0, 0])["failures"])
+        self.assertIn("black", self.compare(x, x * 0.9 + 0.06)["failures"])
+        self.assertEqual(self.compare(x, self.x)["status"], "deviated")
+
+    def test_single_hue_and_skin(self):
+        from quality_engine.style import N
+
+        y = self.x.copy()
+        y[N : N + 9] = y[N : N + 9, ::-1]
+        self.assertIn("hue_worst_sector", self.compare(self.x, y)["failures"])
+        y = self.x.copy()
+        y[-24] = [0.8, 0.1, 0.1]
+        self.assertIn("skin_de00_max", self.compare(self.x, y)["failures"])
+
+    def test_gamut_precision(self):
+        base = self.x.copy()
+        base[500:580, 0] = 1
+        for size, expected in ((0.5, "pass"), (3.0, "fail")):
+            x = base.copy()
+            x[500:580, 0] += size / 1023
+            row = self.compare(base, x)
+            self.assertEqual(row["checks"]["gamut_increase"]["status"], expected)
+            self.assertGreater(row["candidate"]["outside_fraction"], 0)
+            self.assertAlmostEqual(row["candidate"]["max_excursion_codes"], size)
+
+    def test_neutral_axis(self):
+        x = self.x.mean(axis=1, keepdims=True).repeat(3, axis=1)
+        r = self.compare(x, x)
+        self.assertEqual(r["checks"]["hue_deg_p95"]["status"], "unavailable")
+        self.assertEqual(r["status"], "preserved")
+
+    def test_unreliable_camera_chart(self):
+        from quality_engine import style
+
+        raw, err = style.probes(lambda x: x * 0)
+        r = style.compare(raw, raw, raw, err, self.limits)
+        self.assertFalse(r["skin_reliable"])
+        self.assertEqual(r["status"], "inconclusive")
+
+    def test_no_combined_baseline(self):
+        from quality_engine.artistic import get_pipeline
+        from color_engine.registry import metadata
+
+        combined = dict(
+            metadata(self.look), role="combined", model="PP-041", input="D-Log 2"
+        )
+        record = dict(
+            color=dict(status="measured", input="Rec.709", conversion=None), metadata={}
+        )
+        with self.assertRaisesRegex(ValueError, "technical baseline"):
+            get_pipeline(combined, record, {})
+
+    def test_combined_parallel(self):
+        from color_engine.pipeline import Pipeline, ZERO
+        from color_engine.registry import metadata
+
+        pipe = Pipeline(lambda x: x * 0.5, dict(metadata(self.look), role="combined"))
+        self.assertTrue(np.allclose(pipe.evaluate(self.x, ZERO), pipe.look(self.x)))
+        p = ZERO.copy()
+        p[0] = 0.04
+        self.assertTrue(np.allclose(pipe.evaluate(self.x, p, True), pipe.look(self.x)))
+
+    def make_grade(self, name, changes):
+        from color_engine.core import grid, save_cube, sha, identity
+        from color_engine.registry import metadata
+        from color_engine.pipeline import Pipeline, LIMITS
+        from local_cache import fingerprint
+
+        folder = self.root / name
+        folder.mkdir()
+        path = folder / "grade.cube"
+        look = metadata(self.look)
+        params = dict.fromkeys(LIMITS, 0.0)
+        params.update(changes)
+        p = np.array(list(params.values()))
+        pipe = Pipeline(identity, look)
+        save_cube(path, pipe.evaluate(grid(33), p), "fixture")
+        # The deliberately contradictory optimizer vote must never affect the checks.
+        data = dict(
+            source=self.source.name,
+            source_identity=fingerprint(self.source),
+            pipeline_version=1,
+            grid=33,
+            look=look,
+            camera=None,
+            input="Rec.709",
+            output="BT.709 display gamma 2.4",
+            sha256=sha(path),
+            frames=dict(training=[0.0, 1.0], held_out=[2.0]),
+            decision=dict(parameters=params, accepted=True, style_limit=99.0),
+        )
+        (folder / "adaptation.json").write_text(json.dumps(data))
+        return path
+
+    def test_candidate_isolation(self):
+        good = self.make_grade("correction", dict(mid=0.035, blue=0.02))
+        drift = self.make_grade("drift", dict(black=0.018))
+        stale = self.make_grade("stale", {})
+        manifest = stale.with_name("adaptation.json")
+        data = json.loads(manifest.read_text())
+        data["decision"]["parameters"]["mid"] = 0.02
+        manifest.write_text(json.dumps(data))
+        corrupt = self.make_grade("corrupt", {})
+        with corrupt.open("a") as stream:
+            stream.write("# changed\n")
+        out = self.root / "result"
+        cmd = [
+            sys.executable,
+            "-m",
+            "quality_engine",
+            "validate-lut",
+            self.source,
+            "--profile",
+            "rec709",
+            "--original-lut",
+            self.look,
+            "--mode",
+            "quick",
+            "--out",
+            out,
+        ]
+        for path in (stale, good, drift, corrupt, self.look):
+            cmd += ["--adaptive-lut", path]
+        subprocess.run(cmd, check=True, capture_output=True)
+        result = json.loads((out / "artistic_preservation.json").read_text())
+        rows = result["candidates"]
+        self.assertEqual(
+            [r["status"] for r in rows],
+            ["unavailable", "preserved", "deviated", "unavailable", "inconclusive"],
+        )
+        self.assertIn("reproduce", rows[0]["reason"])
+        self.assertIn("checksum", rows[3]["reason"])
+        self.assertGreater(rows[1]["technical_rgb_p99"], 0.02)
+        self.assertLess(rows[1]["signature"]["checks"]["rgb_p99"]["deviation"], 1e-6)
+        self.assertIn("black", rows[2]["signature"]["failures"])
+        for sample in rows[1]["footage"]["frames"]:
+            self.assertGreater(
+                min(abs(sample["seconds"] - t) for t in (0, 1, 2)), 1.5 / 24
+            )
+
+    def test_generated_grade_round_trip(self):
+        out = self.root / "generated"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "color_engine.cli",
+                "adaptive-lut",
+                self.source,
+                "--library",
+                self.root,
+                "--profile",
+                "rec709",
+                "--look",
+                self.look.name,
+                "--mode",
+                "quick",
+                "--adaptation",
+                "original",
+                "--out",
+                out,
+            ],
+            capture_output=True,
+            check=True,
+        )
+        cube = next(out.rglob("grade.cube"))
+        dest = self.root / "roundtrip"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "quality_engine",
+                "validate-lut",
+                self.source,
+                "--original-lut",
+                self.look,
+                "--adaptive-lut",
+                cube,
+                "--profile",
+                "rec709",
+                "--mode",
+                "quick",
+                "--out",
+                dest,
+            ],
+            capture_output=True,
+            check=True,
+        )
+        r = json.loads((dest / "artistic_preservation.json").read_text())["candidates"][
+            0
+        ]
+        self.assertEqual(r["status"], "preserved")
+        self.assertEqual(r["source_check"], "local file identity")
+        self.assertTrue(r["unchanged"])
+
+
 if __name__ == "__main__":
     unittest.main()

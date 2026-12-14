@@ -10,6 +10,7 @@ import numpy as np
 from library import batch, parser
 from lut_library import DEFAULT
 from metadata import probe
+from local_cache import fingerprint as source_identity
 
 from .core import REC, WEIGHTS, Table, chroma, dump, save_cube, sha
 from .designer import PRESETS, create
@@ -191,6 +192,8 @@ def process(path, folder, report, args):
         camera=base,
         look=look,
         source=path.name,
+        source_identity=source_identity(path),
+        pipeline_version=1,
         grid=size,
         sha256=sha(lut),
         input=result["profile"],

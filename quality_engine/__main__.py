@@ -20,7 +20,9 @@ from color_engine.registry import scan
 
 def options(argv):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=("validate", "compare", "validate-export"))
+    p.add_argument(
+        "action", choices=("validate", "compare", "validate-export", "validate-lut")
+    )
     p.add_argument("video", type=Path)
     p.add_argument("processed", type=Path, nargs="?")
     p.add_argument("--reference", type=Path)
@@ -38,7 +40,21 @@ def options(argv):
         action="store_true",
         help="Confirm the export and reference have identical grade and edit decisions",
     )
+    p.add_argument("--original-lut", type=Path)
+    p.add_argument(
+        "--adaptive-lut",
+        type=Path,
+        action="append",
+        help="Candidate grade.cube. Repeat for additional versions.",
+    )
     a = p.parse_args(argv)
+    if a.action == "validate-lut":
+        if not a.original_lut or not a.adaptive_lut:
+            p.error(
+                "validate-lut requires --original-lut and at least one --adaptive-lut"
+            )
+    elif a.original_lut or a.adaptive_lut:
+        p.error("LUT inputs require validate-lut")
     if a.same_grade and (a.action != "validate-export" or a.mode != "professional"):
         p.error("--same-grade requires validate-export in professional mode")
     if (a.action == "compare") != bool(a.processed) or (
@@ -254,7 +270,7 @@ def validate(a):
             "Technical screening only. Reference metrics require confirmed matched exports. No grade approval or scene accuracy.",
             "Endpoint alignment cannot establish lip sync. Cadence cannot establish content duplication.",
             "Decoder RGB is bounded. Gamut flags only cover resulting display samples.",
-            "Native crops and temporal proxies can miss artifacts. No aesthetic or artistic verdict.",
+            "Native crops and temporal proxies can miss artifacts. No subjective aesthetic verdict.",
         ],
     )
     if base and base["color"]["status"] == current["color"]["status"] == "measured":
@@ -272,6 +288,15 @@ def validate(a):
                 r["spatial_changes"][key] = dict(
                     baseline=b, candidate=v, difference=v - b, status="descriptive"
                 )
+    if a.action == "validate-lut":
+        from .artistic import evaluate
+
+        r["artistic"] = evaluate(a, current, items)
+        if r["artistic"]["status"] == "measured":
+            r["unavailable"].remove("artistic preservation")
+        r["limits"].append(
+            "LUT signatures evaluate mathematical behavior. A technical improvement gate is pending."
+        )
     issues = report.evaluate(r)
     status = "ACCEPT"
     reason = "Measured technical scope passed."
@@ -280,6 +305,9 @@ def validate(a):
             "REJECT",
             "Failed decode or unexpected technical requirement. Inspect critical issues.",
         )
+    elif a.action == "validate-lut":
+        status = "HUMAN_REVIEW_REQUIRED"
+        reason = "Review the separate look measurements. Technical improvement has not been approved."
     elif (
         base
         or not cfg["full_decode"]
@@ -299,7 +327,9 @@ def validate(a):
     r.update(
         issues=issues,
         decision=dict(
-            status=status, reason=reason, scope="Technical screening through Phase 3"
+            status=status,
+            reason=reason,
+            scope="Technical screening and Phase 4 signature review",
         ),
         runtime_seconds=time.perf_counter() - start,
         peak_rss_bytes={

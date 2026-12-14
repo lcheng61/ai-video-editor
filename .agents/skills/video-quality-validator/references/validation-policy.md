@@ -38,3 +38,18 @@ Require decoded display Rec.709 on both sides with explicit BT.709 matrix, trans
 The gate accepts average frame-rate differences up to 0.001 fps, duration differences up to 0.1 frame and relative PTS differences up to the smaller of 2 ms and 0.1 frame. At each frame it compares mean RGB and low-frequency luminance signatures from the 160 × 90 motion scan. Differences above five levels or a substantially better adjacent reference match stop scoring. Severe compression may also trigger this gate. Very subtle grades, repeated content and small local edits can escape detection. The user's confirmation remains essential.
 
 Paired comparisons retain HUMAN_REVIEW_REQUIRED unless hard technical requirements fail. A missing libvmaf filter, model or feature triggers a PSNR and SSIM retry with explicit unavailable results for the affected group. Missing basic filters leave paired metrics unavailable. Native artifact checks still run. The professional preset's encoding_review thresholds are preliminary investigation triggers. Review the worst intervals of each metric in the reference and candidate. Do not infer artistic preference or certify an export from high scores.
+
+## Phase 4 look policy
+
+Use validate-lut with one original and one or more candidates from the same clip. The source, actual camera conversion and original LUT must agree with the saved recipe. Metadata about the creative intent is descriptive. Technical conversions cannot stand in for a creative original. Preserve D-Log, D-Log M and D-Log 2 distinctions. Combined looks require the corresponding technical conversion. Unknown LUTs or a mismatched recipe produce unavailable evidence. A known standalone candidate without a recipe can only be compared as a whole, with an inconclusive isolation result.
+
+New grade recipes record a local device, inode, size, modification and change-time tuple. It is a change detector, not a cryptographic video digest. Copying a clip may require regenerating its grade. Older recipes have filename-only evidence. The LUT hashes and node reconstruction checks apply to both generations.
+
+The validator samples the same source pixels for all verified candidates. It excludes every listed training and optimizer validation time plus 1.5 nominal frame periods on either side. Quick requests four times and professional twelve unless --samples changes the count. Fewer than three makes positive preservation inconclusive. Variable rate or unverified cadence can only establish distinct requested times. Duplicate content remains possible. Native and temporal artifact screening concerns the original source. The LUT comparison evaluates virtual outputs on sampled pixels without rendering a new video.
+
+- **preserved** means all applicable measured changes stayed within the provisional limits.
+- **deviated** means a measured change exceeded a limit. Review the named dimensions before choosing a weaker adjustment.
+- **inconclusive** indicates insufficient isolation, unreliable chart mapping, sparse samples or excessive bake error.
+- **unavailable** identifies incompatible, missing or inconsistent inputs.
+
+A technical rejection still takes priority. Otherwise the overall decision remains HUMAN_REVIEW_REQUIRED until independent improvement and feedback are implemented. Preserve the original transformation if the evidence is insufficient.

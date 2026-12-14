@@ -1,0 +1,17 @@
+{
+  "black": 0.015,
+  "shadows": 0.018,
+  "highlights": 0.018,
+  "contrast": 0.08,
+  "rolloff": 0.10,
+  "tone_max": 0.025,
+  "neutral_cast": 0.012,
+  "neutral_de00_p95": 2.0,
+  "split_tone": 0.015,
+  "hue_deg_p95": 4.0,
+  "saturation_p95": 0.045,
+  "separation_p95": 0.02,
+  "skin_de00_max": 2.5,
+  "gamut_increase": 0.01,
+  "rgb_p99": 0.035
+}

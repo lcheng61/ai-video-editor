@@ -140,6 +140,22 @@ def evaluate(report):
                 interval["start"],
                 interval["end"],
             )
+    for row in report.get("artistic", {}).get("candidates", []):
+        if row["status"] != "preserved":
+            flag(
+                "artistic preservation",
+                "warning",
+                "medium" if row["status"] == "deviated" else "low",
+                dict(
+                    candidate=row["path"],
+                    status=row["status"],
+                    reason=row["reason"],
+                    failures=row.get("signature", {}).get("failures", []),
+                ),
+                "Retain the original look or reduce the creative adjustment."
+                if row["status"] == "deviated"
+                else "Verify the grade recipe, source and camera baseline.",
+            )
     return issues
 
 
@@ -189,6 +205,28 @@ def write(folder, r):
                 ]
             )
         ]
+    if "artistic" in r:
+        art = r["artistic"]
+        dump(folder / "artistic_preservation.json", art)
+        lines += ["## Artistic preservation", f"Original {art['original']}"]
+        for row in art["candidates"]:
+            lines += [f"### {row['path']}", f"**{row['status']}** · {row['reason']}"]
+            if "signature" in row:
+                lines += [
+                    f"Mode {row['mode']} · {'unchanged parameters' if row['unchanged'] else 'adjusted'} · Bake ΔE00 P95 {row['bake_de00_p95']:.4f}",
+                    f"Source check · {row['source_check']}. Independent samples · {len(row['footage']['frames'])}. {row['footage']['coverage']}.",
+                    f"Technical RGB P99 {row['technical_rgb_p99']:.5f} · Full RGB P99 {row['full_rgb_p99']:.5f} · Bake RGB P99 {row['bake_rgb_p99']:.5f}",
+                    "\n".join(
+                        [
+                            "| Isolated change | Deviation | Limit | Status |",
+                            "|---|---|---|---|",
+                        ]
+                        + [
+                            f"| {key} | {round(value['deviation'], 6) if value['deviation'] is not None else 'unavailable'} | {value['limit']} | {value['status']} |"
+                            for key, value in row["signature"]["checks"].items()
+                        ]
+                    ),
+                ]
     if r["checks"]:
         lines += [
             "## Delivery checks",

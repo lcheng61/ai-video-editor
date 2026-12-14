@@ -203,3 +203,26 @@ Inspect encoding_quality.json for alignment, model version, pooled values, P05/P
 Reproduce the seven synthetic comparison cases with `.venv/bin/python3 tests/benchmark_encoding.py`. This writes a fresh reports/encoding-benchmark-* directory and cleans up its temporary videos.
 
 See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).
+
+### Check whether an adaptive LUT preserves the look
+
+Use the source clip and the **original creative or combined LUT** that generated each candidate. Keep grade.cube and adaptation.json together. This example generates three variants locally with the same source sampling strategy. Run once with fresh output folders.
+
+```sh
+source .venv/bin/activate
+clip="$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4"
+look="$HOME/LUTs/Original/teal-orange.cube"
+for mode in faithful balanced adaptive; do
+  python3 -m color_engine.cli adaptive-lut "$clip" \
+    --look Original/teal-orange.cube --adaptation "$mode" \
+    --out "reports/style-$mode"
+done
+python3 -m quality_engine validate-lut "$clip" --original-lut "$look" \
+  --adaptive-lut reports/style-faithful/grade.cube \
+  --adaptive-lut reports/style-balanced/grade.cube \
+  --adaptive-lut reports/style-adaptive/grade.cube
+```
+
+For an existing grade, skip generation and pass its exact path with --adaptive-lut. Use --mode quick for a faster first check. Add --profile rec709 only for a confirmed Rec.709 source without camera tags.
+
+Read the candidate table in quality_report.md and the separate signatures and footage samples in artistic_preservation.json. A preserved signature means the isolated creative adjustments stayed within the provisional limits. It does not prove improved footage. Review deviated or inconclusive candidates against the untouched look. The [validation policy](.agents/skills/video-quality-validator/references/validation-policy.md) explains color domains, recipe checks and limitations.

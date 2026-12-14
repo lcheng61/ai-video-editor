@@ -1,6 +1,6 @@
 ---
 name: video-quality-validator
-description: Independently audit a local video or compare it to a master or delivery specification. Use for decode integrity, timing, audio layout, bit depth, color statistics, possible spatial artifacts, temporal discontinuities and suspected export changes.
+description: Independently audit a local video or compare it to a master or delivery specification. Use for decode integrity, timing, audio layout, bit depth, color statistics, possible spatial artifacts, temporal discontinuities, independent LUT style checks and suspected export changes.
 ---
 
 # Video quality validator
@@ -29,3 +29,16 @@ Use only when the user or project explicitly confirms identical edit and grade d
 ```
 
 Read encoding_quality.json for model, alignment, unavailable reasons, percentiles and intervals. Inspect encoding_frames.csv for scored frames. Missing or incompatible evidence leaves scores unavailable. Never treat Log-to-display changes or artistic intent as compression quality. See the [policy](references/validation-policy.md) for supported inputs.
+
+## Compare the original and adaptive LUT
+
+Use the original recording and the exact verified creative or combined look. Keep each ALCE grade.cube in its own directory with adaptation.json. Supply additional candidates using repeated --adaptive-lut arguments.
+
+```sh
+.venv/bin/python3 -m quality_engine validate-lut /local/source.MP4 \
+  --original-lut "$HOME/LUTs/Original/teal-orange.cube" \
+  --adaptive-lut /local/faithful/grade.cube \
+  --adaptive-lut /local/balanced/grade.cube
+```
+
+Read artistic_preservation.json and quality_report.md. Distinguish isolated creative deviations, technical shifts and export interpolation error. An inconclusive or unavailable comparison cannot establish preservation. Do not claim subjective approval, skin detection, exact creator intent or technical improvement from these results.

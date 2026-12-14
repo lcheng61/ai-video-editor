@@ -137,3 +137,7 @@ Added native crop and original-cadence temporal screens to Professional. Updated
 ## Video quality validator Phase 3
 
 Implemented gated SDR reference scoring, frame alignment checks, native VMAF, PSNR, SSIM, MS-SSIM and CAMBI, percentile reporting and severity-ranked intervals. Added a seven-case reproducible benchmark and verified all 28 validator tests plus ./verify.sh. No new dependencies. See TEST_REPORT.md for the 10-bit gradient blind spots and synthetic UHD results. Real delivery calibration remains open. Phase 4 will evaluate LUT preservation independently.
+
+## Video quality validator Phase 4
+
+Added validate-lut with multi-candidate comparison, independent style checks, recipe reconstruction, source identity and disjoint sample selection. Reused the pure grading pipeline and fingerprint components. All 37 validator tests and ./verify.sh passed. On 0352, Faithful and Balanced Teal and Orange passed. Adaptive exceeded the provisional synthetic gamut limit without sampled footage excursions. See TEST_REPORT.md. Human review remains required pending Phase 5.

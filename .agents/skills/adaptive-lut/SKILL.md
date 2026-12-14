@@ -23,4 +23,4 @@ a new output folder. Never force a conflicting transform or stack Log conversion
 
 Run `.venv/bin/python3 .agents/skills/adaptive-lut/scripts/test_adaptive_lut.py` for an isolated synthetic test.
 
-For an independent technical screen of a local rendered file use [Video Quality Validator](../video-quality-validator/SKILL.md). Phase 1 cannot approve an adaptation or infer artistic preservation.
+For an independent technical screen of a local rendered file use [Video Quality Validator](../video-quality-validator/SKILL.md). For an independent mathematical signature check, keep adaptation.json beside grade.cube and use validate-lut with the same source and original look. A preserved signature does not approve the grade.

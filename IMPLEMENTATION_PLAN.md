@@ -1,6 +1,6 @@
 # Independent video quality validation
 
-The current scope covers Phases 0 through 3. Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
+The current scope covers Phases 0 through 4. Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
 
 | Phase | Acceptance criteria | Status |
 |---|---|---|
@@ -8,8 +8,8 @@ The current scope covers Phases 0 through 3. Each future phase requires syntheti
 | 1 Integrity and color | Standalone and paired checks, explicit delivery requirements and edits, decode and timestamps, checksum, bounded color statistics, known patch differences, conservative reporting | Implemented for supported local files and verified display conversions. See limitations below |
 | 2 Spatial and temporal | Native crops, shot-aware motion and flicker, freeze and duplicate content checks, gradients, ringing, blur, blocking and noise. Compare positives against static shots, fades, night, grain, warm and soft looks | Implemented as heuristic review cues. See TEST_REPORT.md |
 | 3 Reference metrics | Require same-grade confirmation and check temporal, format and model compatibility before per-frame and aggregate VMAF, SSIM, MS-SSIM and PSNR. Benchmark CAMBI on known native gradients | Implemented for tagged matched SDR pairs. Synthetic benchmarks recorded |
-| 4 Art direction | Compare original and adapted signatures in compatible domains with independent probes and a verified technical baseline. Keep technical corrections separate | Next |
-| 5 Feedback | Separate optimizer, validator and final holdouts. Test fallback, reject, reoptimize and human review. Cap attempts at five and retain best valid candidate | Pending |
+| 4 Art direction | Compare original and adapted signatures in compatible domains with independent probes and a verified technical baseline. Keep technical corrections separate | Implemented with independent metrics and recipe checks |
+| 5 Feedback | Separate optimizer, validator and final holdouts. Test fallback, reject, reoptimize and human review. Cap attempts at five and retain best valid candidate | Next |
 | 6 Project review | Resumable, isolated batch results and outliers. Synchronized local inspection, scopes, issues, preferences and contact sheets | Pending |
 | 7 Optional models | Review rights, approve installs, benchmark CPU and MPS, report missing models explicitly | Research only |
 | 8 Calibration | Approximately 20 representative DJI clips, disjoint calibration and final groups, five grading variants and independent human judgments | Pending |
