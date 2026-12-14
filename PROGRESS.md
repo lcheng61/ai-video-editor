@@ -165,3 +165,7 @@ Implemented prepare, freeze and score in color_engine.study. Generated local Tea
 ## Algorithms and methodology white paper
 
 Added ALGORITHMS_AND_METHODOLOGY.md and a README entry. The implementation baseline is a6d44a8. The paper traces camera and LUT compatibility, ten loss terms, independent checks, export alignment, optional models and blinded preference scoring to code and experiments. Verified local links, anchors, equation delimiters, probe counts and worked examples. Full verification using the installed macOS 26.5 SDK passed including 58 validator tests. Documentation only. Preference agreement still requires human votes.
+
+## Independent audit handoff
+
+Added INDEPENDENT_AUDIT.md and linked it from the README. The brief identifies the original 5957e53 baseline, independent tests, known limitations and evidence required for each verdict. Verified local links and anchors. Full repository verification passed with the installed macOS 26.5 SDK, including 58 validator tests. The independent audit itself remains for the reviewer.

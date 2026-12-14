@@ -6,6 +6,8 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 
 Read [Algorithms and methodology](ALGORITHMS_AND_METHODOLOGY.md) for the color pipeline, all ten optimization losses, independent validation rules and blind preference study. The [test report](TEST_REPORT.md) records measured results and limitations.
 
+For an independent review, follow the [engineering audit brief](INDEPENDENT_AUDIT.md) to reproduce the baseline, design separate tests and report findings.
+
 ## Choose a skill
 
 | Task | Guide | Result |
