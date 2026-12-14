@@ -119,3 +119,9 @@ Added Copy Recommendations for the full applied grade and advice text, a standar
 ## 65-point grading for 4K
 
 Generate 65³ grades for originals with a long edge of at least 3840 pixels, including portrait and DCI 4K. Display the grid size in the viewer. Full verification passed. Temporary runs on all three 3840 × 2160 videos2 clips confirmed 274,625 entries per grade from the unchanged 33-point DJI conversion.
+
+## Adaptive LUT engineering
+
+Added nine local skill entry points, shared float color engine, SQLite registry, verified pack identifiers, mathematical signatures, original designs, shot-aware profiling, ranking, anchor matching, HTML comparison and gated per-clip optimization. Documented commands and provenance in docs/color-engine.md and docs/lut-sources.md. Library scan found 46 distinct eligible looks across compatible profiles. No footage, reports or third-party cubes committed.
+
+Full ./verify.sh passed including synthetic 10-bit profiling, independent interpolation, combined conversion isolation, domain parsing, near-duplicate grouping, protected dark scenes and held-out rejection. A local test on three 4K PP-041 D-Log clips exported three 65-point Natural grades. Two passed adaptation gates and one retained the original pipeline. Resolve import and visual approval remain untested. The engine uses display-referred corrections, a static LUT per clip and no video encoding.

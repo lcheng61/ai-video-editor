@@ -13,6 +13,17 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 | Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
 | Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
 | Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | Batch scene advice, per-clip 33- or 65-point cubes, 16 looks, custom LUTs and synchronized previews |
+| Index local cubes and group equivalent looks | [lut-library](.agents/skills/lut-library/SKILL.md) | SQLite catalog and manifest.json |
+| Measure LUT tone and color signatures | [lut-analyzer](.agents/skills/lut-analyzer/SKILL.md) | fingerprint.json, plots and clipping report |
+| Design original display-referred creative LUTs | [lut-designer](.agents/skills/lut-designer/SKILL.md) | Cube, recipe and provenance |
+| Measure footage color and lighting across shots | [video-color-profiler](.agents/skills/video-color-profiler/SKILL.md) | video_profile.json, sample statistics and palette |
+| Rank compatible looks for each recording | [lut-recommender](.agents/skills/lut-recommender/SKILL.md) | ranking.json with measured penalties |
+| Optimize a look with held-out frames and style constraints | [adaptive-lut](.agents/skills/adaptive-lut/SKILL.md) | grade.cube, adaptation.json and review.html |
+| Match clip tone and color strength against an anchor | [shot-matching](.agents/skills/shot-matching/SKILL.md) | Per-clip grade.cube, anchor metrics and reviews |
+| Check cube interpolation against Colour Science | [color-validation](.agents/skills/color-validation/SKILL.md) | validation.json with clipping and quality checks |
+| Compare looks on one local frame | [color-viewer](.agents/skills/color-viewer/SKILL.md) | Local review.html and preview images |
+
+Follow the [adaptive grading walkthrough](docs/color-engine.md) for batch commands, Resolve import and validation.
 
 ## Install on macOS
 

@@ -1,0 +1,170 @@
+{
+  "19096649c4adce146800353fc3c3e348f577780cf1e2b3e568c1c9986a732e06": {
+    "pack": "archive",
+    "name": "airy-mist"
+  },
+  "4a8c32ae04f9c9cecaf21927e5250cc73da28dfacbe606dfc3bd4a96b07a2646": {
+    "pack": "archive",
+    "name": "bw-red"
+  },
+  "b6b58c7966dadcd64794ac85ca17395be74338f3ea1c8923d9f4de0fc92f6aa4": {
+    "pack": "archive",
+    "name": "bw-silver"
+  },
+  "cbbbd79fe3fb95f43fe821aa07e11dd368f9d3232c9e69f25fe4eb058508b09d": {
+    "pack": "archive",
+    "name": "cinema-blue"
+  },
+  "1e0750d557af7aaf70ced309cbbd45143f54cad99a499e60bfc42d60f079a002": {
+    "pack": "archive",
+    "name": "cinema-noir"
+  },
+  "d85742ff39572e403b6acbf2248dfe902e98ca46b7edb4f852ab388fe60296f6": {
+    "pack": "archive",
+    "name": "cinema-teal"
+  },
+  "a95cc62be6103b609613729b5679400b80d63da9d7381ffc265e83718824820c": {
+    "pack": "archive",
+    "name": "cool-shade"
+  },
+  "4be04300b36008e480c5c52d124de0565b3810c39b3f4b26a32a947826cb3e1f": {
+    "pack": "archive",
+    "name": "faded-matte"
+  },
+  "1b2da811dd8d512b76874736a8bd76f51c05335f84b064af97720a9a04609590": {
+    "pack": "archive",
+    "name": "film-bleach"
+  },
+  "32a4dfce1f109ec717f7f8bb6022630f3a03a23445daba85f11ce00a0ea57f1e": {
+    "pack": "archive",
+    "name": "film-classic"
+  },
+  "75080a88202232a8513aeda2e9221bbeb6c39c51ee06e42da9dfc6a87e80f3a1": {
+    "pack": "archive",
+    "name": "film-doc"
+  },
+  "e6a9f3e62e1a74bd407d1b6fd5f20be4a6739e093e8ee7ca743bdd418557b9f0": {
+    "pack": "archive",
+    "name": "film-green-neg"
+  },
+  "ab7506e11e36f9c40f14d4fe8858527b0be1bf402dd9cb6e7f8e364d8c3e7a01": {
+    "pack": "archive",
+    "name": "film-tungsten"
+  },
+  "69e38767fe64ccaaec96d67e8e64869454ab4a87062b6be8cf8f53cdf10ac71e": {
+    "pack": "archive",
+    "name": "haze-dream"
+  },
+  "4626efb84bfdb4e6f56e4da8b27457496e9617d7a3f78e3de71a895933885a5f": {
+    "pack": "archive",
+    "name": "style-dusk"
+  },
+  "e967ae07b5918835fc0b17747d07f3056b8627a742f21028ad0512bb26c46bb5": {
+    "pack": "archive",
+    "name": "vintage-70"
+  },
+  "676c8e3060cc8cd989c817c3cf50aeead15c96e345c3f038c50542be0f44b26b": {
+    "pack": "archive",
+    "name": "vintage-instant"
+  },
+  "739c8ded5af5e6d951e18403c07a8597c590386e4868bb83cb3a24dc250aa4b7": {
+    "pack": "archive",
+    "name": "warm-sun"
+  },
+  "7da10939400180c6c3b6ea28bf9f352677d6759de59c66a9cb97a3ecedd7fc6d": {
+    "pack": "codebater",
+    "name": "P4P_01_Neutral"
+  },
+  "0317867bca62a5529b8089f85872de9c7fd736d670fd5c89f106405f5af45b56": {
+    "pack": "codebater",
+    "name": "P4P_01_Neutral"
+  },
+  "c53af41a2c006ca955c11cb2b98e1f9f0bb76cc243e824fe3898d206540340a1": {
+    "pack": "codebater",
+    "name": "P4P_02_FlatBase"
+  },
+  "fb2e4935570812501e40ed5b00ba5cb7d015a3c1113cd6d1d59e6d408faf6da5": {
+    "pack": "codebater",
+    "name": "P4P_02_FlatBase"
+  },
+  "5317e1931378bcfe1b69b08b81f6adb4a9b241fc93bda9902ead463f74adf86e": {
+    "pack": "codebater",
+    "name": "P4P_03_Natural"
+  },
+  "386e875770b93daa085c53bc750745dcc0486f16444627b3e79c2cd4685c99df": {
+    "pack": "codebater",
+    "name": "P4P_03_Natural"
+  },
+  "6ea2e4044a6349e6bf5ff84f8d99eae410d31c3cbed93d2e7394bca71ba57b58": {
+    "pack": "codebater",
+    "name": "P4P_04_PrintFilm"
+  },
+  "d39d85b7beac10f93a725ee0d880182e8ee0a953481bd02f8aede07bec7e6db6": {
+    "pack": "codebater",
+    "name": "P4P_04_PrintFilm"
+  },
+  "9a0f16946b54ada6717323d7e108d8b0c8c1f2b7ed0cbd9eb283f591ff0a8f98": {
+    "pack": "codebater",
+    "name": "P4P_05_TealAmber"
+  },
+  "3e18940bb0fbaf00c3a648976d9dd93de5fb613ce75a181728597cbc47ecdd5b": {
+    "pack": "codebater",
+    "name": "P4P_05_TealAmber"
+  },
+  "95007280d78aefe1aff2d55bb87843ddbf6bd00d135e2e93732ba2abdca2aadd": {
+    "pack": "codebater",
+    "name": "P4P_06_Bleach"
+  },
+  "305dfafdd53e0bfcd1c37bc9474322c71c65c2c904196fe89faaafba0c5b65a6": {
+    "pack": "codebater",
+    "name": "P4P_06_Bleach"
+  },
+  "0d8675e91e0a463c28bee4762d4ce66fd7b77c13767f64814f77484204bd273e": {
+    "pack": "codebater",
+    "name": "P4P_07_NightNeon"
+  },
+  "da51f7e89fb8fa7fab97ee71da72600f3197369e72f11f24b3062fb41c628c27": {
+    "pack": "codebater",
+    "name": "P4P_07_NightNeon"
+  },
+  "33f3c84258ca278c28a78132b9d22dc5ddf5351b91d9ff4b4272368fdf9128dd": {
+    "pack": "codebater",
+    "name": "P4P_08_Golden"
+  },
+  "88cc6c75c73b472951ad4d8858ea229c542f16a0fdc4fbe9d352bb2e6f675912": {
+    "pack": "codebater",
+    "name": "P4P_08_Golden"
+  },
+  "48fa7c9b0f0f896ae8b577521a93504168470d2837c2f40443538a8d1f8eac41": {
+    "pack": "codebater",
+    "name": "P4P_09_Nordic"
+  },
+  "85831e9c97df1f06ca49b245d6ddd94f1ea6664796032668bd8a446e5c85ddf6": {
+    "pack": "codebater",
+    "name": "P4P_09_Nordic"
+  },
+  "0c3f4b38299ac42c78370f07609020e433692c1eb49b0ef7dc17873f16663c0b": {
+    "pack": "codebater",
+    "name": "P4P_10_Mono"
+  },
+  "fb075286ede1c923adf7691c0c276ead13053b82cf0a7b00bc4018266a899975": {
+    "pack": "codebater",
+    "name": "P4P_10_Mono"
+  },
+  "441dd6db087e15cfbdcb0b7f88b06d7bd10c1b7cb3a1d47fd40ad938efa4fc96": {
+    "pack": "codebater",
+    "name": "P4P_11_RetroFade"
+  },
+  "7c54a1497c2b5512d85bc22e3a934b289b5bb767de87a68b90e8285cf894d5b2": {
+    "pack": "codebater",
+    "name": "P4P_11_RetroFade"
+  },
+  "994f72bdc740a84d29bbea88f23df0cf680acab7c02308fc08527a6a9d4b8b6f": {
+    "pack": "codebater",
+    "name": "P4P_12_Punch"
+  },
+  "4b6b819abebcc338dcfb8df107593b728840ff713a5a250e7534ee8c50da9eb4": {
+    "pack": "codebater",
+    "name": "P4P_12_Punch"
+  }
+}
