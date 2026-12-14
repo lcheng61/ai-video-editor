@@ -412,5 +412,196 @@ class ArtifactChecks(unittest.TestCase):
         self.assertLess(soft["detail"], metrics(bars)["detail"])
 
 
+class EncodingChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.root = Path(cls.temp.name)
+        cls.master = cls.movie("master", 10)
+        cls.good = cls.movie("good", 18, cls.master)
+        cls.bad = cls.movie("bad", 44, cls.master)
+
+    @classmethod
+    def movie(cls, name, crf, source=None, vf="null"):
+        file = cls.root / (name + ".mp4")
+        inputs = (
+            ["-i", source]
+            if source
+            else ["-f", "lavfi", "-i", "testsrc2=s=640x360:r=12:d=1"]
+        )
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                *inputs,
+                "-vf",
+                vf
+                + ",setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv",
+                "-c:v",
+                "libx264",
+                "-crf",
+                str(crf),
+                "-x264-params",
+                "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+                file,
+            ],
+            check=True,
+        )
+        return file
+
+    def screen(self, candidate, confirm=True):
+        folder = self.root / (self._testMethodName + candidate.stem)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "quality_engine",
+                "validate-export",
+                candidate,
+                "--reference",
+                self.master,
+                "--profile",
+                "rec709",
+                "--candidate-profile",
+                "rec709",
+                "--out",
+                folder,
+                "--samples",
+                "1",
+                *(["--same-grade"] if confirm else []),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[-400:])
+        r = json.loads((folder / "encoding_quality.json").read_text())
+        csv = folder / "encoding_frames.csv"
+        if r["status"] == "unavailable":
+            self.assertFalse(csv.exists())
+        else:
+            self.assertEqual(len(csv.read_text().splitlines()), 13)
+        return r
+
+    def test_reference(self):
+        same = self.screen(self.master)
+        self.assertEqual(same["metrics"]["PSNR"]["pooled"], "inf")
+        self.assertEqual(same["metrics"]["SSIM"]["pooled"], 1)
+        self.assertEqual(same["alignment"]["frames_checked"], 12)
+        good, bad = self.screen(self.good), self.screen(self.bad)
+        for key in ("PSNR", "SSIM", "MS-SSIM", "VMAF"):
+            if key in ("MS-SSIM", "VMAF") and good["status"] == "partial":
+                continue
+            self.assertGreater(
+                good["metrics"][key]["pooled"], bad["metrics"][key]["pooled"]
+            )
+        if good["status"] == "measured":
+            self.assertEqual(good["model"], "vmaf_v0.6.1")
+            self.assertEqual(good["metrics"]["CAMBI"]["frames"], 12)
+            self.assertGreater(bad["metrics"]["VMAF"]["flagged_frames"], 0)
+        self.assertTrue(bad["metrics"]["PSNR"]["intervals"])
+
+    def test_no_confirmation(self):
+        self.assertEqual(self.screen(self.good, False)["status"], "unavailable")
+
+    def test_shifted_edit(self):
+        shift = self.movie(
+            "shift",
+            16,
+            self.master,
+            "trim=start_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=1",
+        )
+        self.assertEqual(self.screen(shift)["alignment"]["status"], "unavailable")
+
+    def test_grade_change(self):
+        changed = self.movie("changed", 16, self.master, "eq=brightness=0.12")
+        self.assertEqual(self.screen(changed)["alignment"]["status"], "unavailable")
+
+    def test_missing_filter(self):
+        from quality_engine import encoding, alignment, SKILL
+        from unittest.mock import patch
+
+        thresholds = json.loads((SKILL / "configs/professional.json").read_text())[
+            "encoding_review"
+        ]
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+
+            def fake(work, inputs, model):
+                if model:
+                    raise ValueError("libvmaf absent")
+                (work / "psnr.log").write_text("n:1 psnr_avg:40\n")
+                (work / "ssim.log").write_text("n:1 All:0.98\n")
+
+            item = dict(
+                metadata=dict(frame_count=1, fps=1, width=640, height=360, duration=1),
+                path=str(self.good),
+            )
+            for role in ("candidate", "reference"):
+                np.zeros(alignment.ROW, dtype="<f8").tofile(work / role)
+            with (
+                patch.object(alignment, "compatible", return_value=None),
+                patch.object(encoding, "run_filters", side_effect=fake),
+            ):
+                scores = encoding.measure(work, work, item, item, thresholds)
+            self.assertEqual(scores["status"], "partial")
+            self.assertEqual(scores["metrics"]["VMAF"]["status"], "unavailable")
+            self.assertEqual(scores["metrics"]["PSNR"]["pooled"], 40)
+
+    def test_worst_intervals(self):
+        import sqlite3
+        from quality_engine.encoding import summarize
+
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE samples(n INTEGER,t REAL,m1 REAL)")
+        db.executemany(
+            "INSERT INTO samples VALUES(?,?,?)",
+            [(i, i / 10, 1 if i % 2 else 0.8 - i / 200) for i in range(102)],
+        )
+        row = summarize(db, "SSIM", 102, 0.9, 10.2)
+        self.assertEqual(row["omitted_intervals"], 1)
+        self.assertEqual(row["intervals"][0]["start"], 10)
+        self.assertEqual(row["intervals"][0]["end"], 10.1)
+        self.assertEqual(row["flagged_frames"], 51)
+
+    def test_unsupported_inputs(self):
+        from quality_engine.alignment import compatible
+
+        m = dict(
+            color_range="tv",
+            color_space="bt709",
+            color_transfer="bt709",
+            color_primaries="bt709",
+            pix_fmt="yuv420p",
+            fps=24,
+            duration=1,
+            frame_count=24,
+            width=640,
+            height=360,
+        )
+        item = dict(
+            metadata=m,
+            decode=dict(status="pass", count_mismatch=False),
+            temporal=dict(status="measured"),
+            color=dict(input="Rec.709", status="measured"),
+        )
+        self.assertIsNone(compatible(item, item))
+        for changes in [
+            dict(color_transfer="smpte2084"),
+            dict(color_space=None),
+            dict(width=320),
+            dict(pix_fmt="yuv420p10le"),
+            dict(frame_count=25),
+            dict(color_range="pc"),
+        ]:
+            self.assertTrue(compatible(item, dict(item, metadata=dict(m, **changes))))
+        self.assertTrue(
+            compatible(item, dict(item, color=dict(input="D-Log", status="measured")))
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

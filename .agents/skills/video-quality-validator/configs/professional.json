@@ -19,5 +19,12 @@
   "color_pulse": 10,
   "temporal_noise": 6,
   "light_step": 32,
-  "tint_step": 20
+  "tint_step": 20,
+  "encoding_review": {
+    "PSNR": 32,
+    "SSIM": 0.94,
+    "MS-SSIM": 0.96,
+    "VMAF": 80,
+    "CAMBI": 5
+  }
 }

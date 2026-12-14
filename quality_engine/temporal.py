@@ -24,10 +24,15 @@ ACTIONS = {
 }
 
 
-def scan(path, clock, cfg):
+def scan(path, clock, cfg, signatures=None):
     for hardware in (True, False):
         try:
-            result = inspect(frames(path, clock, hardware), cfg)
+            stream = frames(path, clock, hardware)
+            if signatures is not None:
+                from .alignment import capture
+
+                stream = capture(stream, signatures)
+            result = inspect(stream, cfg)
             result["decoder_request"] = "videotoolbox" if hardware else "software"
             return result
         except ValueError:

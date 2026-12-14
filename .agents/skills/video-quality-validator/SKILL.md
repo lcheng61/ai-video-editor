@@ -17,3 +17,15 @@ Inspect quality_report.json, quality_report.md, frame_metrics.csv, issues.json a
 If sampling is unavailable, check recording metadata and the exact camera conversion. Use --profile rec709 only for independently confirmed display material. Treat decode failures separately from missing tools or unsupported inputs. Retry in a fresh folder. Run the synthetic regression test with `.venv/bin/python3 .agents/skills/video-quality-validator/scripts/test_validator.py`.
 
 Professional adds native crop screening and original-cadence motion review. Inspect candidate.temporal.events, candidate.spatial and issues.json. Report sample measurements as uncertain cues. Confirm artistic grain, soft focus, scene lighting and intentional holds before suggesting corrective edits. Quick skips the artifact checks.
+
+## Matched export scoring
+
+Use only when the user or project explicitly confirms identical edit and grade decisions. Never infer this from filenames. Confirm each Rec.709 profile separately. Example for a known SDR delivery pair
+
+```sh
+.venv/bin/python3 -m quality_engine validate-export /local/final.mp4 \
+  --reference /local/graded-master.mov --same-grade \
+  --profile rec709 --candidate-profile rec709
+```
+
+Read encoding_quality.json for model, alignment, unavailable reasons, percentiles and intervals. Inspect encoding_frames.csv for scored frames. Missing or incompatible evidence leaves scores unavailable. Never treat Log-to-display changes or artistic intent as compression quality. See the [policy](references/validation-policy.md) for supported inputs.

@@ -51,3 +51,23 @@ Run the following from the project root to reproduce the professional smoke benc
 ```
 
 The local example is reports/vqve-phase2-final/quality_report.json. The final run took 101.656 s for 41.4414 s of 4K 10-bit D-Log. Python peak RSS was 133808128 bytes and largest child peak RSS was 746651648 bytes. A verification run overlapped part of this benchmark. The temporal scan requested VideoToolbox and consumed 1,242 frames. Native inspection sampled 36 regions at 12 times. The technical decision was ACCEPT with no review intervals or hard failures. Halo evidence was unavailable across these regions. The earlier prototype reported two weak halo cues before the grain control was added. Neither result establishes the true presence or absence of halos. No subjective inspection or reference alignment was performed. Next verify aligned same-grade pairs and native CAMBI against controlled gradients.
+
+## Phase 3 matched export metrics
+
+Run `.venv/bin/python3 tests/benchmark_encoding.py` to create temporary synthetic media, validate seven pairs and write local reports. The example run is reports/encoding-benchmark-20261213-221353-873766/benchmark.json. The local FFmpeg 9.1 build used libvmaf 3.2.0 with vmaf_v0.6.1 for SD and ramps and vmaf_4k_v0.6.1 for UHD. No weights or dependencies were added.
+
+| Native synthetic pair | Seconds | PSNR dB | SSIM | MS-SSIM | VMAF | CAMBI |
+|---|---:|---:|---:|---:|---:|---:|
+| 640×360, CRF 20 | 1.623 | 47.85 | .99764 | .99947 | 98.71 | .197 |
+| 640×360, CRF 42 | 1.596 | 32.38 | .95072 | .97795 | 66.67 | 1.218 |
+| UHD 10-bit, CRF 32 | 5.310 | 47.36 | .99744 | .99940 | 97.78 | .903 |
+| Ramp, identical | .911 | infinity | 1 | 1 | 97.40 | .435 |
+| Ramp, step 4 | .920 | 56.52 | .99914 | .99966 | 100 | 10.660 |
+| Ramp, step 8 | .878 | 49.54 | .99664 | .99770 | 100 | 0 |
+| Ramp, step 16 | .882 | 43.09 | .99162 | .98933 | 100 | 0 |
+
+The 48-frame SD pair used a CRF 10 master. The eight-frame 3840×2160 test used a CRF 12 master and peaked at 124567552 bytes Python RSS and 2412183552 bytes for the largest child. The four-frame FFV1 ramps used 1280×720 10-bit luma gradients at constant chroma. CAMBI flagged step 4 but missed the larger steps. VMAF was also insensitive to these synthetic steps. Preserve independent staircase screening and inspect suspect gradients. This small synthetic benchmark does not establish performance on real productions or calibrated thresholds. No matched real graded master and export were supplied.
+
+The regression suite checks mismatched tags and profiles, HDR, format and count conflicts, missing confirmation, a shifted edit, an altered grade, simulated libvmaf failure, exact identity, compression ordering and retention of late severe intervals. The early local fixture had missing transfer and primaries tags and was correctly withheld. Regenerating explicitly tagged synthetic material enabled scoring.
+
+All 28 validator tests passed in 11.868 seconds during the passing ./verify.sh run. Next validate artistic signatures against independent probes and separate technical baselines.

@@ -188,4 +188,18 @@ Professional is the default. It checks decoded timing, samples color and inspect
 
 Open quality_report.md to find review intervals. In quality_report.json, candidate.spatial.boxes lists coded pixel coordinates and candidate.temporal.events contains timestamped evidence. Native screening covers up to three regions per sample. Use --samples 24 for more coverage. Confirm uncertain findings in the editor, especially for grain, intentional motion blur, fades and deliberate lighting changes.
 
-Comparisons describe changes and screen technical requirements. They cannot yet certify equal editing, compression quality or artistic preservation. See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).
+### Measure compression against a matching graded master
+
+Use the next command only when the files contain the same edit and grade, both confirmed limited-range BT.709 SDR. The streams must have matching native resolution and identical planar 4:2:0 pixel formats, either 8-bit or 10-bit. A 4:2:2 ProRes master paired with a 4:2:0 delivery file is currently ineligible. Never substitute ungraded Log footage for the graded master.
+
+```sh
+.venv/bin/python3 -m quality_engine validate-export final.mp4 \
+  --reference graded-master.mov --same-grade \
+  --profile rec709 --candidate-profile rec709
+```
+
+Inspect encoding_quality.json for alignment, model version, pooled values, P05/P95 and the worst review intervals. Open encoding_frames.csv for individual frame scores when available. Missing tags, incompatible profiles, different edits or poor alignment suppress scores. The normal compare command never computes compression scores between grades. Reference results cannot approve a creative change.
+
+Reproduce the seven synthetic comparison cases with `.venv/bin/python3 tests/benchmark_encoding.py`. This writes a fresh reports/encoding-benchmark-* directory and cleans up its temporary videos.
+
+See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).

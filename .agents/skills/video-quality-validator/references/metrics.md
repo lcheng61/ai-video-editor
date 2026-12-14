@@ -51,7 +51,7 @@ At up to --samples uniform midpoints, FFmpeg extracts up to three unscaled, nonr
 - Detail is variance of the luma Laplacian in squared 0–255 levels. Sharpness divides this by mean squared Sobel gradient strength. Low ratios suggest soft edges. Directional bias compares horizontal and vertical gradient energies. Subject texture affects both. Neither proves motion blur.
 - Noise reuses Video Quality's median absolute Gaussian residual in smooth midtones. Film grain can produce the same response.
 - Blocking compares the median strength at repeated 8 and 16 pixel boundaries with off-grid mean differences, divided by that mean plus one. Periodic patterns can mimic blocks.
-- Banding counts moderate steps with flat shoulders in locally monotone 31-pixel neighborhoods. Report the largest fraction across horizontal and vertical luma, red-blue and green-luma differences. This is a staircase proxy for posterization. CAMBI is planned for Phase 3.
+- Banding counts moderate steps with flat shoulders in locally monotone 31-pixel neighborhoods. Report the largest fraction across horizontal and vertical luma, red-blue and green-luma differences. This is a staircase proxy for posterization. Matched exports also have a separate CAMBI check.
 - Halo is the fraction of strong isolated edges with a nearby opposite derivative over 12% of the main step. Require at least 32 eligible samples. It indicates possible ringing or oversharpening.
 
 ### Temporal scan
@@ -62,3 +62,12 @@ Stream 160 × 90 RGB48 samples scaled to 0–255 at original cadence with VideoT
 - Near-identical frames bracketed by change prompt duplicate or freeze review. The freeze threshold is 0.4 seconds. An entirely static sequence or a terminal hold is inconclusive. A near-black run with abrupt bright entry and recovery prompts blackout review. This check can miss isolated black frames in dark footage.
 - Persistent aligned residuals and sustained loss of Laplacian detail prompt low-confidence review. Rotation, parallax, independent object motion, rapid cuts and downsampling can confound alignment. These checks do not identify true sensor noise or establish which frames are missing.
 - Retain at most 100 cut times and 100 merged events per input. Record total cuts and omitted event count. Intervals are seconds from first decoded video PTS. Review native images in the editor before accepting a diagnosis.
+
+## Phase 3 matched delivery metrics
+
+After the [alignment checks](validation-policy.md), FFmpeg compares native frames by index without resampling or timestamp-based repetition. CSV seconds are relative candidate PTS. Exact per-frame count checks prevent partial filter output from being presented as complete. Full-length native decoding is separate from the small alignment descriptors.
+
+- PSNR uses FFmpeg psnr_avg over all planes. Pool frame values by converting dB to normalized error power, taking the mean and converting back. FFmpeg log rounding limits precision. Exact identity appears as the string inf.
+- SSIM uses FFmpeg All. MS-SSIM uses libvmaf float_ms_ssim. VMAF uses vmaf_4k_v0.6.1 at long edge 3840 or above and vmaf_v0.6.1 otherwise. The actual libvmaf version and selected model are recorded. Native-size scores on arbitrary small frames are diagnostic and uncalibrated.
+- [CAMBI](https://github.com/Netflix/vmaf/blob/master/resource/doc/cambi.md) is a single-ended banding indicator extracted from the candidate in the matched libvmaf pass. Lower is better. It does not establish whether banding originated in the master. Keep the independent native staircase screen even with low CAMBI. The local gradient experiment in TEST_REPORT.md found nonmonotonic results.
+- All except PSNR use arithmetic frame means. P05 and P95 are nearest-rank percentiles. Inspect P05 for similarity and P95 for CAMBI. Intervals group consecutive crossings with an exclusive end. Retain the worst 50 per metric, count omissions and retain all frames in CSV. Settings default to 32 dB PSNR, .94 SSIM, .96 MS-SSIM, 80 VMAF and 5 CAMBI. No aggregate score combines these measures.

@@ -14,7 +14,7 @@ import time
 import tempfile
 
 from . import SKILL, VERSION
-from . import integrity, color, report, spatial, temporal
+from . import integrity, color, report, spatial, temporal, encoding
 from color_engine.registry import scan
 
 
@@ -33,7 +33,14 @@ def options(argv):
     p.add_argument("--checksum", action="store_true")
     for name in ("--profile", "--candidate-profile"):
         p.add_argument(name, choices=("auto", "rec709"), default="auto")
+    p.add_argument(
+        "--same-grade",
+        action="store_true",
+        help="Confirm the export and reference have identical grade and edit decisions",
+    )
     a = p.parse_args(argv)
+    if a.same_grade and (a.action != "validate-export" or a.mode != "professional"):
+        p.error("--same-grade requires validate-export in professional mode")
     if (a.action == "compare") != bool(a.processed) or (
         a.action == "validate-export"
     ) != bool(a.reference):
@@ -108,7 +115,7 @@ def versions():
     )
 
 
-def record(path, profile, cfg, a, items):
+def record(path, profile, cfg, a, items, signature=None):
     path = path.resolve()
     try:
         m = integrity.inspect(path, a.checksum)
@@ -125,7 +132,11 @@ def record(path, profile, cfg, a, items):
             audit = integrity.decode(path, m, clock)
             if audit["status"] == "pass":
                 try:
-                    motion = temporal.scan(path, clock, cfg)
+                    if signature:
+                        with signature.open("wb") as f:
+                            motion = temporal.scan(path, clock, cfg, f)
+                    else:
+                        motion = temporal.scan(path, clock, cfg)
                 except ValueError as exc:
                     motion = dict(status="unavailable", reason=str(exc))
                 try:
@@ -166,8 +177,37 @@ def validate(a):
         if a.profile == "auto" or (a.reference and a.candidate_profile == "auto")
         else ({}, {})
     )
-    base = record(a.reference, a.profile, cfg, a, items) if a.reference else None
-    current = record(a.video, a.candidate_profile if base else a.profile, cfg, a, items)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        base = (
+            record(
+                a.reference,
+                a.profile,
+                cfg,
+                a,
+                items,
+                work / "reference" if a.same_grade else None,
+            )
+            if a.reference
+            else None
+        )
+        current = record(
+            a.video,
+            a.candidate_profile if base else a.profile,
+            cfg,
+            a,
+            items,
+            work / "candidate" if a.same_grade else None,
+        )
+        if a.same_grade:
+            scores = encoding.measure(
+                work, folder, current, base, cfg["encoding_review"]
+            )
+        else:
+            scores = encoding.unavailable(
+                "Requires professional validate-export with --same-grade confirmation"
+            )
+        scores["same_grade_confirmed"] = a.same_grade
     checks = integrity.compare(
         base["metadata"] if base else {}, current["metadata"], spec, allow
     )
@@ -190,13 +230,14 @@ def validate(a):
             histograms="pixel counts",
             hue="64 bins over 360 degrees",
         ),
+        encoding=scores,
         unavailable=[
-            "content alignment",
-            "PSNR",
-            "SSIM",
-            "MS-SSIM",
-            "CAMBI",
-            "VMAF",
+            *(
+                []
+                if scores.get("alignment", {}).get("status") == "passed"
+                else ["content alignment"]
+            ),
+            *[k for k, v in scores["metrics"].items() if v["status"] == "unavailable"],
             "artistic preservation",
             "skin identification",
             "aesthetic models",
@@ -210,7 +251,7 @@ def validate(a):
         sampling="Color bin midpoints, RGB48 within 480x480. Professional adds native crops at midpoints and a 160x90 scan at original cadence.",
         color_changes={},
         limits=[
-            "Technical and artifact screen only. No grade approval, perceptual similarity or scene accuracy.",
+            "Technical screening only. Reference metrics require confirmed matched exports. No grade approval or scene accuracy.",
             "Endpoint alignment cannot establish lip sync. Cadence cannot establish content duplication.",
             "Decoder RGB is bounded. Gamut flags only cover resulting display samples.",
             "Native crops and temporal proxies can miss artifacts. No aesthetic or artistic verdict.",
@@ -258,7 +299,7 @@ def validate(a):
     r.update(
         issues=issues,
         decision=dict(
-            status=status, reason=reason, scope="Technical screening through Phase 2"
+            status=status, reason=reason, scope="Technical screening through Phase 3"
         ),
         runtime_seconds=time.perf_counter() - start,
         peak_rss_bytes={

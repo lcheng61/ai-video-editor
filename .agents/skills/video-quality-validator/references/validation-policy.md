@@ -28,3 +28,13 @@ PTS gaps above 1.5 average frame intervals plus timestamp tolerance or non-incre
 In Professional, candidate flicker, repeating color pulses, motion-bracketed freezes and abrupt black intervals require review. Native crop and other temporal cues are informational. These heuristics never reject a file. Decode failures and explicit delivery conflicts retain priority. Unavailable artifact scans require review. Paired runs preserve reference evidence in the reference record. They do not compare frame identity or judge artistic quality.
 
 Read candidate.spatial.frames, candidate.temporal.events and issues.json for coordinates, measurements and suggested actions. Time ranges in the Markdown report are seconds. Candidate and reference spatial_changes are differences of clip medians, without shot or pixel alignment. Quick skips both artifact scans.
+
+## Phase 3 matched export policy
+
+Use professional validate-export with --same-grade only after confirming both files share the same grading, crop, timing and edit. Without the flag, Quick, standalone validation and ordinary compare retain technical screening only. The automatic gate can catch obvious changes but cannot establish creative equivalence.
+
+Require decoded display Rec.709 on both sides with explicit BT.709 matrix, transfer, primaries and limited range. Planar YUV 4:2:0 8-bit and 10-bit are supported in matched pairs. Interlaced, HDR, Log, 4:2:2, unknown tags, mismatched native dimensions, rotation, sample aspect, format or counts are ineligible. Do not relabel or re-encode an incompatible master just to produce a score.
+
+The gate accepts average frame-rate differences up to 0.001 fps, duration differences up to 0.1 frame and relative PTS differences up to the smaller of 2 ms and 0.1 frame. At each frame it compares mean RGB and low-frequency luminance signatures from the 160 × 90 motion scan. Differences above five levels or a substantially better adjacent reference match stop scoring. Severe compression may also trigger this gate. Very subtle grades, repeated content and small local edits can escape detection. The user's confirmation remains essential.
+
+Paired comparisons retain HUMAN_REVIEW_REQUIRED unless hard technical requirements fail. A missing libvmaf filter, model or feature triggers a PSNR and SSIM retry with explicit unavailable results for the affected group. Missing basic filters leave paired metrics unavailable. Native artifact checks still run. The professional preset's encoding_review thresholds are preliminary investigation triggers. Review the worst intervals of each metric in the reference and candidate. Do not infer artistic preference or certify an export from high scores.

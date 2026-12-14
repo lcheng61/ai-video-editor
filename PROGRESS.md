@@ -133,3 +133,7 @@ Audited shared tools and model options. Added video-quality-validator, quality_e
 ## Video quality validator Phase 2
 
 Added native crop and original-cadence temporal screens to Professional. Updated metadata timing, issue reporting, preset thresholds, tests, skill references, architecture and workflow. The 21 validator tests and full verification passed. A 41.44-second 4K clip took 101.656 seconds, with 1,242 temporal frames and 36 native regions. No review interval was flagged. Insufficient isolated edges left halo evidence unavailable. See TEST_REPORT.md for controls and limitations. Phase 3 will require validated same-grade alignment before reference scoring.
+
+## Video quality validator Phase 3
+
+Implemented gated SDR reference scoring, frame alignment checks, native VMAF, PSNR, SSIM, MS-SSIM and CAMBI, percentile reporting and severity-ranked intervals. Added a seven-case reproducible benchmark and verified all 28 validator tests plus ./verify.sh. No new dependencies. See TEST_REPORT.md for the 10-bit gradient blind spots and synthetic UHD results. Real delivery calibration remains open. Phase 4 will evaluate LUT preservation independently.

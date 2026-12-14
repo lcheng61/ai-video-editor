@@ -116,12 +116,37 @@ def evaluate(report):
                         )
     if not m.get("fps") or not m.get("bit_depth"):
         flag("metadata", "warning", "low", None, "Verify frame rate and bit depth.")
+    scores = report["encoding"]
+    if scores["same_grade_confirmed"] and scores["status"] != "measured":
+        flag(
+            "reference scoring",
+            "warning",
+            "low",
+            scores.get("reason") or scores.get("feature_error"),
+            "Check matching edits, SDR tags, frame timing and installed filters.",
+        )
+    for name, stats in scores["metrics"].items():
+        for interval in stats.get("intervals", []):
+            flag(
+                name,
+                "warning",
+                "medium",
+                dict(
+                    worst=interval["worst"],
+                    threshold=stats["threshold"],
+                    unit=stats["unit"],
+                ),
+                "Inspect the same interval in the graded master and export before changing encoding.",
+                interval["start"],
+                interval["end"],
+            )
     return issues
 
 
 def write(folder, r):
     dump(folder / "quality_report.json", r)
     dump(folder / "issues.json", r["issues"])
+    dump(folder / "encoding_quality.json", r["encoding"])
     dump(folder / "validation_decision.json", r["decision"])
     lines = [
         "# Video quality validation",
@@ -141,6 +166,29 @@ def write(folder, r):
                     "",
                 ]
             )
+    scores = r["encoding"]
+    lines += [
+        "## Encoding quality",
+        scores.get("reason")
+        or f"Model {scores.get('model') or 'unavailable'} · Matched delivery screen. CAMBI measures candidate banding.",
+    ]
+    if scores.get("feature_error"):
+        lines.append(scores["feature_error"])
+    if scores["status"] != "unavailable":
+        lines += [
+            "\n".join(
+                [
+                    "| Metric | Pooled | P05 | P95 | Flagged frames |",
+                    "|---|---|---|---|---|",
+                ]
+                + [
+                    f"| {name} | {row['pooled']} | {row['p05']} | {row['p95']} | {row['flagged_frames']} |"
+                    if "pooled" in row
+                    else f"| {name} | unavailable | | | |"
+                    for name, row in scores["metrics"].items()
+                ]
+            )
+        ]
     if r["checks"]:
         lines += [
             "## Delivery checks",

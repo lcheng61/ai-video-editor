@@ -62,7 +62,7 @@ def inspect(path, checksum):
         info = probe(path)
     except SystemExit as e:
         raise ValueError(str(e)) from e
-    fields = "stream=index,codec_type,codec_name,width,height,pix_fmt,display_aspect_ratio,sample_aspect_ratio,bit_rate,start_time,duration,time_base,nb_frames,sample_rate,channels,channel_layout:stream_disposition=attached_pic"
+    fields = "stream=index,codec_type,codec_name,field_order,width,height,pix_fmt,display_aspect_ratio,sample_aspect_ratio,bit_rate,start_time,duration,time_base,nb_frames,sample_rate,channels,channel_layout:stream_disposition=attached_pic"
     streams = json.loads(
         subprocess.check_output(
             command("ffprobe", path) + ["-show_entries", fields, "-of", "json"]
