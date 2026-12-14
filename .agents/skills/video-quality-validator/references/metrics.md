@@ -13,9 +13,9 @@ All tools run on local arm64 CPU unless specified. FFmpeg may use VideoToolbox t
 | [SciPy](https://scipy.org/), BSD | Arrays, optional reference | Native CPU. Already shared with profiling. No optimizer used in validation. Memory and cost depend on operation. |
 | [Colour Science](https://github.com/colour-science/colour), BSD 3-Clause | Matched RGB patches in a common defined display space | CPU. Cost scales with patch count, capped at 4096 pairs. No camera color accuracy inferred. |
 
-## Model candidates, deferred
+## Model candidates at initial audit
 
-No optional model or PyTorch is installed in the environment. Apple Silicon CPU and MPS operator support, weight rights, exact runtime and RAM are unverified for every row. Decoded video tensors require temporal buffers. Image tools can use one RGB frame at a time. Memory includes weights and activations. Test a pinned checkpoint on CPU before MPS, use one model at a time and disable downloads during routine use. Do not install weights without approval.
+At the initial audit the editor environment contained no PyTorch models. See the Phase 7 update below. Apple Silicon CPU and MPS operator support, weight rights, exact runtime and RAM are unverified for every row. Decoded video tensors require temporal buffers. Image tools can use one RGB frame at a time. Memory includes weights and activations. Test a pinned checkpoint on CPU before MPS, use one model at a time and disable downloads during routine use. Do not install weights without approval.
 
 | Project | Input, purpose and limits | Code and model constraints |
 |---|---|---|
@@ -90,4 +90,6 @@ Gamut evidence retains the raw outside fraction, maximum excursion in normalized
 
 Each input uses up to 12 sampled display frames bounded by 480 × 480, clipped and rounded to 8-bit RGB only for the temporary model input. PNGs have no explicit ICC profile. Review raw observations, medians and compute policy. Automatic scheduling may differ from CPU. Do not infer MPS, GPU or Neural Engine execution from automatic scheduling. See TEST_REPORT.md for measured times. The separate score never changes acceptance or batch ordering.
 
-DOVER, FAST-VQA and the image models above remain research candidates. The benchmark reports them unavailable because no approved adapter and checkpoint pair is configured. No external model runtime is imported or downloaded.
+## Phase 7 isolated model update
+
+DOVER, FAST-VQA-B and MUSIQ KonIQ now have optional isolated workers. See [local model setup](../../../../docs/local-vqa.md) and TEST_REPORT.md for source revisions, licensing, CPU and Metal observations. No-reference outputs use different raw scales. DOVER and FAST-VQA share the same technical backbone and head weights. Different sampling can change their estimates. MUSIQ assesses sampled display images and cannot measure temporal stability. Technical checks and style preservation remain independent. No model downloads occur at inference.

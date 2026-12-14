@@ -97,6 +97,13 @@ if(d.ai){
   for(const row of d.ai.frames)add('vision','button',row.seconds.toFixed(2)+' s · '+row.score.toFixed(3)+(row.utility?' · utility':''),()=>seek(row.seconds))
  }else add('vision','p','Unavailable · '+d.ai.reason)
 }
+if(d.models){
+ add('vision','h2','Additional local models')
+ add('vision','small','Raw estimates on candidate media. DOVER technical and FAST-VQA share weights. Scores use different scales.')
+ for(const [name,row] of Object.entries(d.models)){
+  add('vision','p',name+' · '+(row.reason||row.device+' · '+Object.entries(row.scores).map(([k,v])=>k+' '+v.mean.toFixed(5)).join(' · ')))
+ }
+}
 let target=d.name
 function restore(){
  $('saved').textContent=''

@@ -51,6 +51,14 @@ def inventory():
             "status": "unavailable",
             "reason": "No verified local adapter and licensed checkpoint configured",
         }
+    from .perceptual import MODELS, installed
+
+    for key, (name, *_) in MODELS.items():
+        if installed(key):
+            models[name] = {
+                "status": "installed",
+                "reason": "Optional noncommercial model. See per-file observations for inference status.",
+            }
     return {
         "environment": env,
         "models": models,

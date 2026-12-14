@@ -153,3 +153,7 @@ Added offline review pages and resumable project validation with per-clip LUT ma
 ## Phase 7 · Built-in Apple Vision option
 
 Added advanced_ai mode, bounded preview reuse, sequential Swift inference, CPU fallback, a synthetic benchmark and advisory report and viewer output. No new installed dependencies. Full verification passed with 51 validator tests. DJI 0352 recorded 12 scores in 0.145 s of inference. See TEST_REPORT.md. External perceptual models remain deferred pending rights and installation approval. Phase 8 still requires representative calibration clips and independent human judgments.
+
+## Phase 7 follow-up · External models
+
+Installed and tested DOVER, FAST-VQA-B and MUSIQ KonIQ locally in an isolated environment. Added explicit model selection for validation, comparisons, batch and synthetic CPU versus MPS benchmarking. All three ran on DJI 0352 and the moving fixture. See docs/local-vqa.md for license limits, shared technical weights and reproduction steps. All 55 validator tests and repository checks passed with the installed 26.5 SDK. The default 27.2 SDK lacks the SwiftUI macro needed by Compare.swift. No system toolchain change was made. Real preference calibration remains pending.

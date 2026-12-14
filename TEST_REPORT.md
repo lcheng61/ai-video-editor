@@ -107,3 +107,19 @@ A local Quick batch of DJI 0352, 0354 and 0356 took 14.348 s and reused all thre
 On the arm64 Mac running macOS 27.2.1, Vision failed inside the execution sandbox. Normal local access enabled both compute policies. The first `python3 -m quality_engine benchmark` run on three synthetic 320 × 180 inputs measured 0.402 s CPU inference and 0.065 s automatic inference. CPU ran first and took 25.976 s including initial Swift setup. Automatic scheduling took 0.067 s total after compilation. No device-specific acceleration claim follows from this single ordered run. Raw medians differed (−0.7874 and −0.7902). See reports/phase7-probe/benchmark.json. A second run in reports/phase7-resource-probe/benchmark.json measured Python peak RSS 94,715,904 bytes and largest child 168,902,656 bytes including compiler activity.
 
 DJI 0352 in advanced_ai mode completed technical analysis in 91.341 s before viewer generation. The technical screen passed with zero issues. Vision revision 1 evaluated 12 technical display samples from D-Log. Automatic scheduling took 0.145 s for inference and 0.628 s including staging and helper setup. Median 0.4486. Recorded Python peak RSS 150,126,592 bytes and largest child 789,544,960 bytes. See reports/phase7-0352/review.html and ai_quality.json. No human preference calibration, MPS benchmark or external model measurements were made.
+
+## Phase 7 external model follow-up
+
+The isolated Python 3.12 installation passed pip check. All three checkpoints loaded with strict key matching. Comparing the DOVER technical and FAST-VQA-B weights after mapping prefixes found 197 identical tensors out of 197. The first synthetic integration exposed FFmpeg expression depth failures at 170 frame indices. A balanced sum and a 216-frame regression fixture now cover all perspectives. The previous missing-model test now explicitly simulates absent adapters so it also works on a provisioned Mac.
+
+The command `.venv/bin/python3 -m quality_engine benchmark --models dover fast musiq --out reports/three-machine` ran CPU then automatic MPS inference on the same 320 × 240 synthetic pattern. Worker inference seconds and process peak RSS below exclude the parent process. GPU allocations can be absent from RSS. Timing includes other concurrent checks, so these are single-run observations.
+
+| Model | CPU seconds | MPS seconds | CPU RSS bytes | MPS RSS bytes |
+|---|---:|---:|---:|---:|
+| DOVER | 4.845 | 3.638 | 6,658,113,536 | 924,073,984 |
+| FAST-VQA-B | 6.121 | 3.889 | 4,683,661,312 | 800,702,464 |
+| MUSIQ | 1.272 | 1.100 | 688,177,152 | 705,822,720 |
+
+Absolute differences between CPU and MPS means were below 0.00003 on this fixture. Local DJI 0352 D-Log validation took 119.998 seconds before viewer creation. Zero technical issues. MPS inference seconds were 4.783, 1.882 and 0.189 respectively. Raw DOVER technical −0.10562 and aesthetic 0.07177, FAST-VQA −0.09535 and MUSIQ 60.98195. Repeated DJI runs agreed to five decimals. See reports/three-dji-verified/ai_quality.json and review.html. These results demonstrate functioning inference, without human calibration or evidence that a grade improved.
+
+The default macOS 27.2 SDK failed compiling the existing technical-colorist Compare.swift due to a missing SwiftUIMacros.StateMacro plugin, including outside the sandbox. Running `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ./verify.sh` passed all local checks including 55 validator tests in 28.536 s. The system SDK was unchanged.

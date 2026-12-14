@@ -199,6 +199,16 @@ def write(folder, r):
                         else "unavailable · " + row["reason"]
                     )
                 )
+        if "candidate_models" in r["ai"]:
+            from .perceptual import NOTE
+
+            lines.extend(["## Additional local models", NOTE])
+            for role in ("reference", "candidate"):
+                for key, row in r["ai"].get(role + "_models", {}).items():
+                    text = row.get("reason") or " · ".join(
+                        f"{k} {v['mean']:.5f}" for k, v in row["scores"].items()
+                    )
+                    lines.append(f"{role} · {key} · {row['status']} · {text}")
     scores = r["encoding"]
     lines += [
         "## Encoding quality",

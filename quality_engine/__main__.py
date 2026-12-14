@@ -35,6 +35,13 @@ def options(argv):
         choices=("professional", "quick", "advanced_ai"),
         default="professional",
     )
+    p.add_argument(
+        "--models",
+        nargs="+",
+        choices=("dover", "fast", "musiq"),
+        default=[],
+        help="Optional local noncommercial models for advanced_ai",
+    )
     p.add_argument("--ai-device", choices=("auto", "cpu"))
     p.add_argument("--samples", type=int)
     p.add_argument("--out", type=Path)
@@ -70,8 +77,8 @@ def options(argv):
     p.add_argument("--suffix", default="")
     p.add_argument("--extension", action="append")
     a = p.parse_args(argv)
-    if a.ai_device and a.mode != "advanced_ai":
-        p.error("--ai-device requires --mode advanced_ai")
+    if (a.models or a.ai_device) and a.mode != "advanced_ai":
+        p.error("--models and --ai-device require --mode advanced_ai")
     if a.action != "batch" and (
         a.grades or a.resume or a.recursive or a.prefix or a.suffix or a.extension
     ):
@@ -220,6 +227,17 @@ def record(path, profile, cfg, a, items, signature=None):
             cfg["device"],
             cfg["timeout_seconds"],
         )
+        if a.models:
+            from .perceptual import evaluate as score_models
+
+            try:
+                extra["perceptual"] = score_models(
+                    a.models, cfg["device"], path, m, measurements, items, samples
+                )
+            except OSError as exc:
+                extra["perceptual"] = {
+                    k: dict(status="unavailable", reason=str(exc)) for k in a.models
+                }
     return dict(
         path=str(path),
         metadata=m,
@@ -236,6 +254,7 @@ def validate(a, shared=None):
     cfg = json.loads((SKILL / "configs" / (a.mode + ".json")).read_text())
     if a.mode == "advanced_ai":
         cfg = {**json.loads((SKILL / "configs/professional.json").read_text()), **cfg}
+        cfg["models"] = a.models
         cfg["device"] = a.ai_device or cfg["device"]
     if a.samples:
         cfg["samples"] = a.samples
@@ -414,6 +433,14 @@ def validate(a, shared=None):
                     "aesthetics",
                     {"status": "unavailable", "reason": "Source unreadable"},
                 )
+                if a.models:
+                    r["ai"][name + "_models"] = r[name].get(
+                        "perceptual",
+                        {
+                            k: dict(status="unavailable", reason="Source unreadable")
+                            for k in a.models
+                        },
+                    )
         if r["ai"]["candidate"]["status"] == "measured":
             r["unavailable"].remove("aesthetic models")
         r["limits"].append(
@@ -450,11 +477,30 @@ def main(argv=None):
                 description="Probe built-in Apple Vision locally with synthetic images"
             )
             parser.add_argument("--out", type=Path)
-            dest = parser.parse_args(args[1:]).out or Path(
-                "reports"
-            ) / datetime.now().strftime("ai-%Y%m%d-%H%M%S-%f")
+            parser.add_argument(
+                "--models", nargs="+", choices=("dover", "fast", "musiq")
+            )
+            bench = parser.parse_args(args[1:])
+            dest = bench.out or Path("reports") / datetime.now().strftime(
+                "ai-%Y%m%d-%H%M%S-%f"
+            )
             dest.mkdir(parents=True, exist_ok=False)
             info = benchmark()
+            if bench.models:
+                from . import perceptual
+
+                info["external_fixture"] = (
+                    "9 s, 320x240 testsrc2, 24 fps. Raw scores only."
+                )
+                info["external"] = perceptual.benchmark(bench.models)
+                print(
+                    json.dumps(
+                        {
+                            d: {k: v["status"] for k, v in results.items()}
+                            for d, results in info["external"].items()
+                        }
+                    )
+                )
             dump(dest / "benchmark.json", info)
             print(
                 json.dumps(

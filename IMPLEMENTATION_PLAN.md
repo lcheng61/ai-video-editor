@@ -1,6 +1,6 @@
 # Independent video quality validation
 
-The current scope covers Phases 0 through 7 (built-in model only). Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
+The current scope covers Phases 0 through 7. Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
 
 | Phase | Acceptance criteria | Status |
 |---|---|---|
@@ -11,7 +11,7 @@ The current scope covers Phases 0 through 7 (built-in model only). Each future p
 | 4 Art direction | Compare original and adapted signatures in compatible domains with independent probes and a verified technical baseline. Keep technical corrections separate | Implemented with independent metrics and recipe checks |
 | 5 Feedback | Separate optimizer, validator and final holdouts. Test fallback, reject, reoptimize and human review. Cap attempts at five and retain best valid candidate | Implemented with provisional thresholds |
 | 6 Project review | Resumable, isolated batch results and outliers. Synchronized local inspection, scopes, issues, preferences and contact sheets | Offline viewer and resumable batch implemented |
-| 7 Optional models | Review rights, approve installs, benchmark CPU and MPS, report missing models explicitly | Apple Vision CPU and automatic scheduling tested. External checkpoints deferred pending license review and approval |
+| 7 Optional models | Review rights, approve installs, benchmark CPU and MPS, report missing models explicitly | Apple Vision and optional isolated DOVER, FAST-VQA-B and MUSIQ tested. CPU and MPS measurements recorded for noncommercial evaluation |
 | 8 Calibration | Approximately 20 representative DJI clips, disjoint calibration and final groups, five grading variants and independent human judgments | Pending |
 
 Phase 1 uses cadence evidence for possible timing problems. Repeated content, missing visual events and real lip sync need additional analysis. It measures display-level shadow and highlight tails, cast, saturation and separation. Recovering a transfer curve, identifying people or inferring scene exposure from an unknown image is outside these measurements. Phase 3 requires co-registered references and Phase 4 handles LUT approximation and skin patches.

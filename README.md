@@ -310,4 +310,18 @@ open reports/vision-batch/batch_summary.html
 
 3. Click a Vision sample to seek to its timestamp. Inspect ai_quality.json for individual values, utility flags, revision, elapsed time and limitations. Use `--ai-device cpu` to request CPU processing. Automatic scheduling tries CPU if the Vision request fails. A timeout or missing service leaves the model unavailable. Use a fresh folder to retry unavailable results because batch resume preserves completed technical reports.
 
-The [Apple score](https://developer.apple.com/documentation/vision/imageaestheticsscoresobservation/overallscore) ranges from −1 to 1. It responds to image content and presentation. It cannot establish technical improvement, camera accuracy or artistic intent. With validate-lut the model sees the technically converted source. Use compare on rendered videos for separate reference and candidate measurements. Model outputs have no effect on validation decisions, grading or ranking. DOVER, FAST-VQA, MUSIQ and other external models remain unavailable.
+The [Apple score](https://developer.apple.com/documentation/vision/imageaestheticsscoresobservation/overallscore) ranges from −1 to 1. It responds to image content and presentation. It cannot establish technical improvement, camera accuracy or artistic intent. With validate-lut the model sees the technically converted source. Use compare on rendered videos for separate reference and candidate measurements. Model outputs have no effect on validation decisions, grading or ranking. For optional noncommercial evaluation see [DOVER, FAST-VQA and MUSIQ](docs/local-vqa.md).
+
+### Run all three isolated models
+
+The separate installation requires explicit selection. The editor's default environment stays unchanged.
+
+```bash
+source .venv/bin/activate
+python3 -m quality_engine benchmark --models dover fast musiq
+python3 -m quality_engine validate "$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4" \
+  --mode advanced_ai --models dover fast musiq --review --out reports/three-local
+open reports/three-local/review.html
+```
+
+Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).

@@ -68,3 +68,14 @@ Run `.venv/bin/python3 -m quality_engine benchmark` to probe Vision on synthetic
 Inspect ai_quality.json and review.html. Report only compact scores, model revision, compute policy and limitations. Aesthetics apply to the sampled source or rendered file. A virtual LUT candidate receives no aesthetic score. Never use preference scores to approve, reject, rank or tune a grade. If unavailable, keep professional results, inspect diagnostics and retry in a fresh output directory with local Vision access. No large installations without user approval.
 
 Run `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k OptionalVision`.
+
+## Optional noncommercial PyTorch models
+
+With the isolated installation described in docs/local-vqa.md, run
+
+```sh
+.venv/bin/python3 -m quality_engine benchmark --models dover fast musiq
+.venv/bin/python3 -m quality_engine validate clip.mp4 --mode advanced_ai --models dover fast musiq --review
+```
+
+For batch, supply a directory to batch with the same options. Never install weights during validation. Use only for approved noncommercial evaluation. Confirm each requested model status under candidate_models in ai_quality.json. DOVER technical and FAST-VQA share learned parameters. Disclose missing inputs, device retries and sample limitations. Keep outputs advisory. Run `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ExternalModels`.

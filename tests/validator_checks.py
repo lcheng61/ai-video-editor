@@ -1211,7 +1211,8 @@ class OptionalVision(unittest.TestCase):
         with patch.object(
             ai, "environment", return_value=dict(system="Linux", macos="", swiftc=None)
         ):
-            report = ai.benchmark()
+            with patch("quality_engine.perceptual.installed",return_value=False):
+                report = ai.benchmark()
             self.assertEqual(report["models"]["MUSIQ"]["status"], "unavailable")
             for run in report["runs"]:
                 self.assertEqual(run["status"], "unavailable")
@@ -1313,6 +1314,115 @@ class OptionalVision(unittest.TestCase):
                     self.assertEqual(len(assess.call_args.args[0]), 12)
                     self.assertTrue((folder / "ai_quality.json").exists())
                     self.assertIn('"median": 1.0', (folder / "review.html").read_text())
+
+
+class ExternalModels(unittest.TestCase):
+    def test_samples(self):
+        from quality_engine.perceptual import schedule, fragments, MODELS
+
+        self.assertEqual(schedule(31, MODELS), {})
+        self.assertNotIn("technical", schedule(191, MODELS))
+        for n in [192, 1217]:
+            plan = schedule(n, MODELS)
+            self.assertEqual(plan, schedule(n, MODELS))
+            for view, groups in plan.items():
+                self.assertEqual(
+                    len(groups), dict(technical=3, aesthetic=1, fragments=4)[view]
+                )
+                for indices in groups:
+                    self.assertEqual(len(set(indices)), 32)
+                    self.assertTrue(0 <= min(indices) <= max(indices) < n)
+        boxes = fragments(2160, 3840, 1)
+        self.assertEqual(len(boxes), 49)
+        for a, b, y, x in boxes:
+            self.assertTrue(
+                0 <= a <= 192 and 0 <= b <= 192 and 0 <= y <= 2128 and 0 <= x <= 3808
+            )
+
+    def test_worker_checks(self):
+        from unittest.mock import patch
+        from quality_engine import perceptual as p
+
+        with (
+            TemporaryDirectory() as root,
+            patch.object(p, "HOME", Path(root)),
+            patch.object(p.subprocess, "run") as run,
+        ):
+            (Path(root) / "fast-b.pth").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                p.execute("fast", root, "auto")
+            run.assert_not_called()
+            with patch.object(p, "sha", return_value=p.MODELS["fast"][2]):
+                run.side_effect = [
+                    subprocess.CompletedProcess([], 1, "", "error"),
+                    subprocess.CompletedProcess(
+                        [],
+                        0,
+                        '{"device":"cpu","scores":{"fragments":{"mean":0.1,"samples":[0.1,0.1,0.1,0.1]}}}',
+                    ),
+                ]
+                result = p.execute("fast", root, "auto")
+                self.assertTrue(result["retried"])
+                self.assertEqual(result["device"], "cpu")
+                self.assertEqual(run.call_args.kwargs["env"]["HF_HUB_OFFLINE"], "1")
+
+    def test_display_and_missing(self):
+        from unittest.mock import patch
+        from quality_engine import perceptual as p
+
+        sample = [(0.0, np.zeros((48, 48, 3), np.uint8))]
+        with (
+            patch.object(p, "installed", return_value=True),
+            patch.object(p, "execute") as execute,
+        ):
+            r = p.evaluate(
+                p.MODELS, "cpu", None, {}, {"status": "unavailable"}, {}, sample
+            )
+            self.assertTrue(all(v["status"] == "unavailable" for v in r.values()))
+            execute.assert_not_called()
+            execute.return_value = {"status": "measured"}
+            r = p.evaluate(
+                p.MODELS,
+                "cpu",
+                None,
+                {"timing": "variable"},
+                {"status": "measured"},
+                {},
+                sample,
+            )
+            self.assertEqual(r["fast"]["status"], "unavailable")
+            self.assertEqual(r["musiq"]["status"], "measured")
+            self.assertEqual(execute.call_count, 1)
+
+    def test_native_sampling(self):
+        from quality_engine import perceptual as p
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "video.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=white:s=320x240:r=24:d=9",
+                    path,
+                ],
+                check=True,
+            )
+            p.prepare(
+                path,
+                dict(height=240, width=320, rotation=0),
+                p.schedule(216, p.MODELS),
+                lambda x: x * 0.5,
+                root,
+            )
+            result = np.load(root / "fragments.npy")
+            self.assertEqual(result.shape, (4, 32, 224, 224, 3))
+            self.assertTrue(124 <= result.mean() <= 129)
 
 
 if __name__ == "__main__":

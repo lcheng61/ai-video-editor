@@ -150,7 +150,10 @@ def run(a, validate, tools):
     if a.mode == "advanced_ai":
         from .ai import environment
 
+        from .perceptual import identity
+
         ai_config = [
+            identity(a.models),
             environment(),
             a.ai_device,
             sha(SKILL / "configs/professional.json"),

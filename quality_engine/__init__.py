@@ -3,4 +3,4 @@
 from color_engine import SKILLS
 
 SKILL = SKILLS / "video-quality-validator"
-VERSION = "0.7"
+VERSION = "0.8"
