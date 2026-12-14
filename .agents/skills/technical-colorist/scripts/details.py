@@ -24,12 +24,18 @@ def describe(report, second):
     tone = {"teal_orange": "cooler shadows and warmer highlights", "warm_film": "warmer midtones",
             "cool_film": "cooler midtones", "sepia": "brown-tinted monochrome"}.get(preset.get("tone"), "no tint added")
     wb = "disabled by look" if not preset.get("auto_wb", True) else "requested" if grade["auto_wb"] else "off"
+    look = grade["look"]
+    if look and look["role"] == "combined":
+        chain = f"Parallel from original · {grade['input_lut']} and {look['path']} ({grade['intensity']:.0%}) → {grade['style']}"
+    else:
+        chain = f"{grade['input_lut'] or 'No input LUT'} → {grade['style']}"
+        if look:
+            chain += f" → {look['path']} ({grade['intensity']:.0%})"
     return "\n".join([
         f"Confirmed input · {profile}", fields,
         f"{info['width']} × {info['height']} · {info['fps']:.3f} fps · {info.get('codec_name')} "
         f"{info.get('profile', '')} · {info.get('pix_fmt')} · {tags}",
-        f"Applied · {grade['input_lut'] or 'No input LUT'} → {grade['style']} → "
-        f"{report['creative_lut'] or 'No creative LUT'} → grade.cube (combined)",
+        f"Applied · {chain} → grade.cube",
         f"Gamma {gamma} ({effect}) · WB {wb} · RGB gains {grade['rgb_gain']} · "
         f"contrast ×{preset.get('contrast', 1)} · saturation ×{preset.get('saturation', 1)} · "
         f"{tone}",

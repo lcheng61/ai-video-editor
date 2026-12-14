@@ -1,6 +1,6 @@
-"""Unit-domain .cube import and trilinear interpolation adapted from v0.2."""
+"""Unit-domain .cube import and tetrahedral interpolation with OpenColorIO."""
 from pathlib import Path
-from itertools import product
+import PyOpenColorIO as ocio
 import numpy as np
 
 
@@ -8,12 +8,15 @@ def read_cube(path):
     size = None
     rows = []
     domains = {"DOMAIN_MIN": [0.] * 3, "DOMAIN_MAX": [1.] * 3}
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
         fields = line.partition("#")[0].split()
         if not fields or fields[0] == "TITLE":
             continue
         if fields[0] == "LUT_3D_SIZE" and len(fields) == 2 and size is None:
             size = int(fields[1])
+        elif fields[0] == "LUT_3D_INPUT_RANGE":
+            if list(map(float, fields[1:])) != [0., 1.]:
+                raise ValueError("Only unit-domain cubes supported")
         elif fields[0] in domains:
             if list(map(float, fields[1:])) != domains[fields[0]]:
                 raise ValueError("Only unit-domain cubes supported")
@@ -27,13 +30,10 @@ def read_cube(path):
 
 
 def lookup(x, cube):
-    pos = np.clip(x, 0, 1) * (len(cube)-1)
-    lo = np.floor(pos).astype(int)
-    hi = np.minimum(lo+1, len(cube)-1)
-    fraction = pos-lo
-    result = np.zeros_like(x, dtype=float)
-    for corner in product((0, 1), repeat=3):
-        r, g, b = [(hi if upper else lo)[..., axis] for axis, upper in enumerate(corner)]
-        weight = np.prod(np.where(corner, fraction, 1-fraction), axis=-1)
-        result += cube[b, g, r] * weight[..., None]
+    # .cube files vary red fastest. OCIO stores blue fastest.
+    transform = ocio.Lut3DTransform(gridSize=len(cube), interpolation=ocio.INTERP_TETRAHEDRAL)
+    transform.setData(np.ascontiguousarray(cube.transpose(2, 1, 0, 3), dtype=np.float32))
+    cpu = ocio.Config.CreateRaw().getProcessor(transform).getDefaultCPUProcessor()
+    result = np.array(x, dtype=np.float32, order="C", copy=True)
+    cpu.applyRGB(result.reshape(-1, 3))
     return result

@@ -16,6 +16,7 @@ from metadata import command
 from quality import collect, MODES, WEIGHTS
 from recording import declared, normalized
 from lut_library import LOGS, resolve
+from catalog import baseline, checked
 
 
 @lru_cache(maxsize=1)
@@ -67,7 +68,11 @@ def capture(path, info, args):
         raise ValueError(f"Recording profile conflict {modes}. Inspect camera metadata.")
     if args.profile == "auto":
         if mode in LOGS:
-            args.input_lut, args.camera = resolve(args.library, model, mode)
+            official = baseline(args.catalog, model, mode)
+            if official:
+                args.input_lut, args.camera = Path(official["path"]), checked(official)
+            else:
+                args.input_lut, args.camera = resolve(args.library, model, mode)
             args.profile = "log"
         elif mode in ("Rec.709", "Normal"):
             args.profile = "rec709"

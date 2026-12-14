@@ -1,6 +1,58 @@
 # Technical Colorist
 
-Use `$technical-colorist` to build a 33-point 3D LUT from an original clip and compare the result in the native Mac player. The tool writes a LUT and preview files. It leaves the original unchanged.
+Use `$technical-colorist` to build a 33- or 65-point 3D LUT from an original clip and compare the result in the native Mac player. The tool writes a LUT and preview files. It leaves the original unchanged.
+
+## Central LUT library
+
+Run from the project root after setup. Existing environments need `.venv/bin/python3 -m pip install -r requirements.txt` once. OpenColorIO runs locally on the CPU. Neither cataloging nor grading sends frames, uses an LLM or calls a service.
+
+1. Store cubes anywhere under `~/LUTs/`. List and validate them with the command below. Keys are relative paths, including the extension. Use `--library /other/folder` to override the root. The previous `camera-conversions` registrations are still read.
+
+   ```sh
+   scripts=.agents/skills/technical-colorist/scripts
+   .venv/bin/python3 "$scripts/lut_library.py" --list
+   ```
+
+2. For a **Pocket 4P D-Log 2** original, compare two looks on the same decoded frame. Set `clip` to a matching file. Omit `--at` for the midpoint.
+
+   ```sh
+   clip="/path/to/Pocket4P-DLog2.MP4"
+   .venv/bin/python3 "$scripts/grade.py" "$clip" --style rec709 --at 2 \
+     --compare-lut p4p_luts/P4P_03_Natural_size65.cube \
+     --compare-lut p4p_luts/P4P_08_Golden_size33.cube \
+     --lut p4p_luts/P4P_03_Natural_size65.cube --intensity 0.6 --preview
+   ```
+
+   **Compare** adds or removes candidates. Click **Apply & replay** to refresh the horizontal strip. **Compare stills** switches between the strip and playback. **Library** selects the look for the current clip. The strip shows the original, the reference and each candidate at the selected intensity before extra preset corrections. The strip is saved as a downscaled 16-bit PNG called `looks.png`. Without `--preview`, repeated `--compare-lut` options still generate this file.
+
+3. For a batch, create `choices.json` with paths relative to the input folder. Use exact filenames and matching profiles. The example assumes a tagged D-Log 2 clip and a Rec.709 clip with a creative sidecar. An omitted clip inherits the command defaults.
+
+   ```json
+   {
+     "day/clip1.MP4": {"lut": "p4p_luts/P4P_03_Natural_size65.cube", "intensity": 0.6,
+                       "compare": ["p4p_luts/P4P_08_Golden_size33.cube"]},
+     "clip2.mov": {"lut": "creative/soft.cube", "intensity": 0.35}
+   }
+   ```
+
+   ```sh
+   .venv/bin/python3 "$scripts/grade.py" /path/to/clips --recursive --selections choices.json
+   ```
+
+4. Review `batch.json` and each `report.json`. They record input and selected LUT provenance, grid size, intensity and checksums. The clip report also records comparison LUTs and frame time. Add `--export-10bit` to render a separate full-resolution 10-bit ProRes 422 HQ `graded.mov` with copied audio. Allow substantial disk space. Apply no further input LUT to this rendered file. Without that option the original is untouched and Resolve can use `grade.cube` once. Playback proxies remain downscaled. The grade uses a 33-point grid or 65 points for a 65-point input or selected look.
+
+### LUT metadata and color order
+
+- **Technical** converts the exact source profile to Rec.709. The included recognizers identify the locally supplied DJI Pocket 4 D-Log and Pocket 4P D-Log 2 Vivid files by digest, including renamed copies. Vivid is a combined look and the official reference for that D-Log 2 pairing. No DJI license file was supplied. Check DJI terms before redistribution.
+- **Combined** converts and styles the original Log image. [Codebater/pocket4-luts](https://github.com/Codebater/pocket4-luts) v1.0 cubes are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit Codebater, link the source and license and identify your changes. These cubes require full-range Pocket 4P D-Log 2 / D-Gamut 2. Check source range tags. Each receives the original samples independently. Intensity mixes its Rec.709 output with the matching DJI output. Zero keeps the baseline. One uses the community result. No Log conversion is stacked.
+- **Creative** operates on Rec.709 after any camera conversion and preset. Strength mixes that result with the pre-look image. Select `--style rec709` for no preset corrections. OpenColorIO and FFmpeg use tetrahedral interpolation.
+- **Unknown** entries appear in the catalog but are excluded from the creative picker. For a known Rec.709-to-Rec.709 file named `soft.cube`, create `soft.cube.json` beside it. Use the actual source, version and license. Optionally include `sha256` to pin the file.
+
+```json
+{"role":"creative","input":"Rec.709","source":"My studio","version":"1.0","license":"Private"}
+```
+
+For a verified DJI conversion of a different version, use `role` of `technical` or `combined`, `source` of `DJI`, `baseline` of `true`, exact camera `model` and exact `input` (`D-Log`, `D-Log M` or `D-Log 2`). Verify the source before marking a baseline. A checksum detects changes, not authenticity. The Pocket 4 D-Log file cannot serve as a Pocket 4P D-Log conversion. A missing baseline fails just that clip.
 
 ## Automatic profiles and local LUT library
 
@@ -18,7 +70,7 @@ Use `$technical-colorist` to build a 33-point 3D LUT from an original clip and c
      --model PP-041 --mode D-Log "/path/to/verified-camera.cube"
    ```
 
-   The tool validates cube structure and copies the file into `~/LUTs/camera-conversions` with a SHA-256 checksum and a model/profile mapping. Registration records your choice. The checksum detects later changes and cannot certify the manufacturer or color science. Existing mappings are protected. Use `--library /path/to/library` on both commands for a separate collection.
+   The tool validates cube structure and copies the file into `~/LUTs/` with a SHA-256 checksum and a model/profile mapping. Registration records your choice. The checksum detects later changes and cannot certify the manufacturer or color science. Existing mappings are protected. Use `--library /path/to/library` on both commands for a separate collection.
 
 3. Run the batch. Add `--preview` for interactive grading.
 
@@ -77,7 +129,7 @@ The command requires `--input-lut` for Log and rejects it for Rec.709. The optio
 | `cool_film` | 1.04 | 0.93 | Yes | Yes |
 | `sepia` | 1.03 | 0 | Yes | Yes |
 
-These original looks approximate common grading styles. No vendor LUTs are bundled. Use **Load creative LUT** or `--creative-lut "$HOME/LUTs/look.cube"` to supply your own. Select `rec709` to isolate its effect after any required conversion.
+These original looks approximate common grading styles. No vendor LUTs are bundled. Use **Load creative LUT** or `--creative-lut "$HOME/LUTs/look.cube"` with a creative metadata sidecar to supply your own. Select `rec709` to isolate its effect after any required conversion.
 
 The style name `travel_log` does not set the input profile. White balance is opt-in and needs enough candidate neutral pixels. Recorded Kelvin and tint describe camera settings. Do not reapply those settings as corrections.
 

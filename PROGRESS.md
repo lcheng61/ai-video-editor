@@ -93,3 +93,9 @@ Apply & replay, recommendations and reset now update the active player for each 
 Technical Colorist defaults to explicit recording metadata per clip and timestamped outputs. Mixed batches select Rec.709 or a model-specific registered D-Log, D-Log M or D-Log 2 conversion. Local cube copies are checked against their registration checksum. Missing or conflicting profiles and missing conversions produce individual errors. Manual profile and new output overrides remain available.
 
 Full verify.sh passed, including synthetic mixed profiles, altered cubes and output isolation. Metadata checks found five Rec.709 originals and three PP-041 D-Log originals. No matching vendor cube was available locally and DJI download pages returned 404. Real Log grading remains unverified.
+
+## Central LUT library and comparisons
+
+Technical Colorist now scans ~/LUTs recursively, records provenance and checksums, separates input conversions from combined and Rec.709 looks, and uses OpenColorIO and FFmpeg tetrahedral interpolation. Batch JSON selections and the native viewer support per-clip intensity and same-frame comparisons. Optional ProRes HQ export uses 10-bit samples at source resolution.
+
+The local inventory contains 27 files with 26 unique hashes. The renamed D-Log copy matches the Pocket 4 file. Pocket 4P D-Log remains without a matching conversion. The Mac smoke test opened an original, the DJI D-Log 2 reference and two community looks on a synthetic frame. The full verify.sh suite passed, including cube validation, interpolation, color order, mixed profiles, source checksums and 4K 10-bit export. No vendor LUTs or footage are included in Git.

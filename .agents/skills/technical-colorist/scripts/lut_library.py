@@ -6,9 +6,10 @@ import shlex
 from pathlib import Path
 
 from cube import read_cube
+from catalog import LOGS, check_conversion, discover, describe_lut
 
-DEFAULT = Path.home() / "LUTs" / "camera-conversions"
-LOGS = ("D-Log", "D-Log M", "D-Log 2")
+DEFAULT = Path.home() / "LUTs"
+
 
 
 def entry(root, model, mode):
@@ -21,6 +22,8 @@ def entry(root, model, mode):
 
 def register(root, model, mode, source):
     target = entry(root, model, mode)
+    meta = describe_lut(source)
+    check_conversion(meta, model, mode)
     read_cube(source)
     data = source.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
@@ -31,6 +34,11 @@ def register(root, model, mode, source):
             output.write(data)
     if cube.read_bytes() != data:
         raise ValueError(f"Damaged library copy at {cube}")
+    sidecar = cube.with_suffix(".cube.json")
+    if not sidecar.exists():
+        with sidecar.open("x") as out:
+            json.dump(dict(role="technical", input=mode, model=model.strip(), source=meta["source"],
+                           version=meta["version"], license=meta["license"], sha256=digest), out, indent=2)
     record = dict(model=model.strip(), mode=mode, sha256=digest, source=source.name)
     if target.exists():
         old = json.loads(target.read_text())
@@ -46,6 +54,8 @@ def resolve(root, model, mode):
     if not model:
         raise ValueError(f"{mode} detected without a camera model. Use --profile log --input-lut with a verified conversion.")
     target = entry(root, model, mode)
+    if not target.is_file() and entry(root/"camera-conversions", model, mode).is_file():
+        return resolve(root/"camera-conversions", model, mode)
     if not target.is_file():
         example = shlex.join([".venv/bin/python3", ".agents/skills/technical-colorist/scripts/lut_library.py",
                               "--library", str(root), "--model", model, "--mode", mode, "/path/to/file.cube"])
@@ -66,11 +76,18 @@ def resolve(root, model, mode):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("cube", type=Path)
-    p.add_argument("--model", required=True)
-    p.add_argument("--mode", choices=LOGS, required=True)
+    p.add_argument("cube", type=Path, nargs="?")
+    p.add_argument("--list", action="store_true", help="Validate and print recursive catalog as JSON")
+    p.add_argument("--model")
+    p.add_argument("--mode", choices=LOGS)
     p.add_argument("--library", type=Path, default=DEFAULT)
     args = p.parse_args()
+    if args.list:
+        items, errors = discover(args.library, validate=True)
+        print(json.dumps(dict(items=items, errors=errors), indent=2))
+        raise SystemExit(int(bool(errors)))
+    if not all((args.cube, args.mode, args.model)):
+        p.error("Supply --list or --model, --mode and a cube")
     try:
         print(register(args.library, args.model, args.mode, args.cube))
     except (OSError, ValueError, IndexError) as err:

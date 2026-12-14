@@ -12,7 +12,7 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 | Find exposure, focus, noise, motion or color problems | [Video Quality](.agents/skills/video-quality/README.md) | Seven technical scores, framing cues and review times |
 | Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
 | Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
-| Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | Batch scene advice, per-clip 33-point cubes, 16 looks, custom LUTs and synchronized previews |
+| Create a corrective or creative LUT | [Technical Colorist](.agents/skills/technical-colorist/README.md) | Batch scene advice, per-clip 33- or 65-point cubes, 16 looks, custom LUTs and synchronized previews |
 
 ## Install on macOS
 
@@ -51,6 +51,10 @@ python3 "$skills/smart-trim/scripts/trim.py" --input "$folder" --mode manual
 ```
 
 Drag the yellow handles, replay the selection with **After**, then choose **Approve & Save** or **Skip**. Closing the window skips the current clip. Only explicit automatic mode bypasses individual approval.
+
+## Compare LUTs locally
+
+Place LUTs under `~/LUTs/` and run `.venv/bin/python3 .agents/skills/technical-colorist/scripts/lut_library.py --list`. The [central library walkthrough](.agents/skills/technical-colorist/README.md#central-lut-library) covers the DJI baseline, Codebater Pocket 4P comparisons, intensity, per-clip selections and optional source-resolution 10-bit ProRes output. Existing environments need `.venv/bin/python3 -m pip install -r requirements.txt` once for OpenColorIO.
 
 ## Grade mixed camera profiles automatically
 

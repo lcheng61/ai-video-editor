@@ -20,6 +20,8 @@ from library import batch, parser
 from metadata import command
 from advisor import analyze, explain, capture
 from lut_library import DEFAULT
+from catalog import discover
+from looks import prepare, select, mix, comparison
 
 PRESETS = json.loads(Path(__file__).with_name("presets.json").read_text())
 
@@ -35,8 +37,8 @@ def corrections(data, preset, auto_wb):
     return gain, gamma
 
 
-def make_cube(convert, gain, gamma, preset, creative):
-    b, g, r = np.indices((33, 33, 33)) / 32
+def make_cube(convert, gain, gamma, preset, creative, strength=1., size=33):
+    b, g, r = np.indices((size,)*3) / (size-1)
     z = np.clip(convert(np.stack([r, g, b], -1)) * gain, 0, 1) ** gamma
     z = (z - .5) * preset.get("contrast", 1) + .5
     luma = (z @ WEIGHTS)[..., None]
@@ -49,7 +51,7 @@ def make_cube(convert, gain, gamma, preset, creative):
                 "sepia": [.11, .02, -.12]}[tone]
         z = np.clip(z + 4 * luma * (1 - luma) * tint, 0, 1)
     if creative is not None:
-        z = np.clip(lookup(z, creative), 0, 1)
+        z += strength * (np.clip(lookup(z, creative), 0, 1) - z)
     return z
 
 
@@ -71,7 +73,7 @@ def motion(path, folder, start):
     graph = ("[0:V:0]trim=duration=6,setpts=PTS-STARTPTS,fps=24,"
              "scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2,"
              "format=gbrp16le,split[base][copy];[base]format=yuv420p,split[left][a];"
-             "[copy]lut3d=file=grade.cube:interp=trilinear,format=yuv420p,split[right][b];"
+             "[copy]lut3d=file=grade.cube:interp=tetrahedral,format=yuv420p,split[right][b];"
              "[a][b]hstack[pair]")
     args += ["-y", "-filter_complex", graph]
     for label, name in [("[left]", "before"), ("[right]", "after"), ("[pair]", "comparison")]:
@@ -97,8 +99,9 @@ def apply_change(change, args, styles, folder):
     if creative and creative.resolve() == (folder/"grade.cube").resolve():
         raise ValueError("Choose a separate creative LUT")
     updated = copy(args)
-    updated.creative = read_cube(creative) if creative else None
-    updated.creative_lut = creative
+    updated.compare_lut = change.get("comparisons", args.compare_lut)
+    updated.intensity = change.get("intensity", args.intensity)
+    select(updated, change.get("lut"), creative)
     updated.style = change["style"]
     if updated.style == "adjusted":
         styles["adjusted"] = dict(change["adjustments"], auto_exposure=False)
@@ -118,7 +121,9 @@ def review_grade(path, folder, report, start, args, styles):
             while True:
                 plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
                             details=report["description"], styles=list(styles), style=args.style,
-                            creative=report["creative_lut"], wb=args.auto_wb, error=error,
+                            creative="" if args.lut else report["creative_lut"], wb=args.auto_wb, error=error,
+                            options=list(args.options), comparisons=args.compare_lut, lut=args.lut, intensity=args.intensity,
+                            strip=str((folder/"looks.png").resolve()) if args.compare_lut else "",
                             adjustments=report["advice"]["adjustments"] if args.style != "adjusted" else
                             {k: args.preset[k] for k in ("gamma", "contrast", "saturation")})
                 try:
@@ -138,6 +143,9 @@ def review_grade(path, folder, report, start, args, styles):
                     error = f"Could not apply grade · {exc}"
                     continue
                 # Replace completed files without truncating the movie still open in AVKit.
+                if not updated.compare_lut:
+                    (staging/"looks.png").unlink(missing_ok=True)
+                    (folder/"looks.png").unlink(missing_ok=True)
                 for output in staging.iterdir():
                     output.replace(folder/output.name)
                 report.update(candidate)
@@ -153,8 +161,9 @@ def review_grade(path, folder, report, start, args, styles):
 def grade(path, folder, report, args):
     args = copy(args)
     settings = capture(path, report["metadata"], args)
-    args.conversion = hashlib.sha256(args.camera.tobytes()).hexdigest() if args.camera is not None else "source"
-    routing = dict(camera_model=args.model, recording_mode=args.recording_mode, profile=args.profile,
+    prepare(args, path)
+    args.conversion = "tetra-" + args.base["sha256"] if args.base else "source"
+    routing = dict(baseline=args.base, camera_model=args.model, recording_mode=args.recording_mode, profile=args.profile,
                    input_lut=str(args.input_lut or ""), input_conversion=args.conversion)
     report.update(routing)
     styles = PRESETS.copy()
@@ -178,6 +187,9 @@ def grade(path, folder, report, args):
     start = render(path, folder, report, args)
     if args.preview:
         review_grade(path, folder, report, start, args, styles)
+    if args.export_10bit:
+        export(path, folder)
+        report["grade"]["export"] = "graded.mov"
     report["grade"].update(routing)
     return report["grade"]
 
@@ -200,10 +212,20 @@ def render(path, folder, report, args):
         data, hit = args.data, False
     gain, gamma = corrections(data, args.preset, args.auto_wb)
     gamma = args.preset.get("gamma", gamma)
-    cube = make_cube(convert, gain, gamma, args.preset, args.creative)
+    combined = args.look and args.look["role"] == "combined"
+
+    def convert_look(x):
+        base = convert(x)
+        return mix(x, base, args.look, args.creative, args.intensity) if combined else base
+
+    size = max(33, *(len(c) if c is not None else 0 for c in (args.camera, args.creative)))
+    cube = make_cube(convert_look, gain, gamma, args.preset, None if combined else args.creative,
+                     args.intensity, size)
     np.savetxt(folder / "grade.cube", cube.reshape(-1, 3), fmt="%.7f",
-               header='TITLE "Local technical grade"\nLUT_3D_SIZE 33', comments="")
+               header=f'# Source profile: {args.profile}\nTITLE "Local technical grade"\nLUT_3D_SIZE {size}', comments="")
     before = frame(path, start if args.at is not None else duration/2)
+    report["comparison_luts"] = comparison(folder, before, args)
+    report["frame_seconds"] = start if args.at is not None else duration/2
     after = lookup(before, cube)
     for label, x in [("before", before), ("after", after),
                      ("preview", np.concatenate([before, after], axis=1))]:
@@ -211,7 +233,9 @@ def render(path, folder, report, args):
             raise ValueError("Could not save preview")
     style = args.style
     camera_gamma = info.get("dji", {}).get("ColorGammaSxS")
-    summary = dict(auto_wb=args.auto_wb, creative_lut=str(args.creative_lut or ""), profile=args.profile, style=style, gamma=round(gamma, 5),
+    summary = dict(look=args.look, intensity=args.intensity, interpolation="tetrahedral", grid_size=size,
+                   grade_sha256=hashlib.sha256((folder/"grade.cube").read_bytes()).hexdigest(),
+                   auto_wb=args.auto_wb, creative_lut=str(args.creative_lut or ""), profile=args.profile, style=style, gamma=round(gamma, 5),
                    input_lut=str(args.input_lut or ""), camera_gamma=camera_gamma, analyzed=path.name,
                    rgb_gain=gain.round(5).tolist(), cached=hit)
     report.update(grade=summary, preset=args.preset, neutral_samples=data["count"],
@@ -224,10 +248,26 @@ def render(path, folder, report, args):
     return start
 
 
+def export(path, folder):
+    # Full-resolution 10-bit 4:2:2 intermediate. Keep the original unchanged.
+    args = command("ffmpeg", path)
+    args += ["-nostdin", "-map", "0:V:0", "-map", "0:a?", "-map_metadata", "-1",
+             "-vf", "format=gbrp16le,lut3d=file=grade.cube:interp=tetrahedral,"
+             "scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le",
+             "-c:v", "prores_ks", "-profile:v", "3", "-color_primaries", "bt709",
+             "-colorspace", "bt709", "-color_trc", "bt709", "-c:a", "copy", "graded.mov"]
+    subprocess.run(args, cwd=folder, check=True)
+
+
 def main():
     p = parser(__doc__, sampling=True, require_out=False)
     p.add_argument("--profile", choices=["auto", "rec709", "log"], default="auto")
     p.add_argument("--library", type=Path, default=DEFAULT, help="Local camera conversion library")
+    p.add_argument("--lut", help="Relative key of a library look")
+    p.add_argument("--intensity", type=float, default=1.)
+    p.add_argument("--compare-lut", action="append", default=[], help="Library key to compare on the same frame")
+    p.add_argument("--selections", type=Path, help="JSON keyed by source-relative path")
+    p.add_argument("--export-10bit", action="store_true", help="Also render source-resolution ProRes HQ")
     p.add_argument("--input-lut", type=Path)
     p.add_argument("--creative-lut", type=Path)
     p.add_argument("--style", choices=PRESETS)
@@ -239,11 +279,11 @@ def main():
     modes.add_argument("--advise", action="store_true", help="Write clip and batch advice only")
     modes.add_argument("--recommend", action="store_true", help="Generate one recommended grade per clip")
     args = p.parse_args()
-    if args.advise and (args.preview or args.auto_wb or args.at is not None):
+    if args.advise and (args.lut or args.compare_lut or args.selections or args.export_10bit or args.preview or args.auto_wb or args.at is not None):
         p.error("Advice only cannot apply WB or preview a grade")
     if (args.advise or args.recommend) and (args.style or args.preset_file or args.creative_lut):
         p.error("Choose advice, recommended adjustments or a manual look")
-    args.style = args.style or "natural"
+    args.style = args.style or ("rec709" if args.lut or args.selections or args.compare_lut else "natural")
     if (args.profile == "log") != bool(args.input_lut):
         p.error("Use --input-lut only with --profile log. Auto mode uses the local LUT library.")
     try:
@@ -260,7 +300,12 @@ def main():
         if any(type(args.preset.get(k, True)) != bool for k in ("auto_wb", "auto_exposure")):
             p.error("Invalid preset switch")
         args.camera = read_cube(args.input_lut) if args.input_lut else None
-        args.creative = read_cube(args.creative_lut) if args.creative_lut else None
+        args.catalog, errors = discover(args.library)
+        for key, issue in errors.items():
+            print(f"Skipping {key}: {issue}", file=sys.stderr)
+        args.selections = json.loads(args.selections.read_text()) if args.selections else {}
+        if not isinstance(args.selections, dict):
+            p.error("Selections must be a JSON object")
     except (ValueError, OSError, IndexError) as err:
         p.error(str(err))
     if args.out is None:

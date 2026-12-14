@@ -4,7 +4,9 @@ import UniformTypeIdentifiers
 
 struct Plan: Codable {
     let movie, title, details, style, creative: String
-    let styles: [String]
+    let styles, options, comparisons: [String]
+    let lut, strip: String
+    let intensity: Double
     let error: String?
     let wb: Bool
     let adjustments: [String: Double]
@@ -38,14 +40,20 @@ struct Comparison: View {
     @State var style = initial.style
     @State var creative = initial.creative
     @State var wb = initial.wb
+    @State var lut = initial.lut
+    @State var comparisons = initial.comparisons
+    @State var intensity = initial.intensity
+    @State var showLooks = !initial.strip.isEmpty
+    @State var stripImage = initial.strip.isEmpty ? nil : NSImage(contentsOfFile: initial.strip)
 
     @State var custom = initial.style == "adjusted"
     @State var values = initial.adjustments
 
     func apply(_ look: String, clean: Bool = false) {
         let change: [String: Any] = ["style": look, "creative": clean ? "" : creative,
-                                     "wb": clean ? false : wb, "adjustments": values]
+                                     "comparisons": comparisons, "lut": clean ? "" : lut, "intensity": intensity, "wb": clean ? false : wb, "adjustments": values]
         guard !busy else { return }
+        let changedStrip = comparisons != plan.comparisons
         busy = true
         player.pause()
         let message = try! JSONSerialization.data(withJSONObject: change) + Data([10])
@@ -58,17 +66,27 @@ struct Comparison: View {
                 guard next.error == nil else { return }
                 style = next.style
                 creative = next.creative
+                lut = next.lut
+                intensity = next.intensity
+                comparisons = next.comparisons
+                stripImage = next.strip.isEmpty ? nil : NSImage(contentsOfFile: next.strip)
+                if changedStrip { showLooks = stripImage != nil }
                 wb = next.wb
                 custom = next.style == "adjusted"
                 values = next.adjustments
                 player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: next.movie)))
-                player.play()
+                if !showLooks { player.play() }
             }
         }
     }
 
     var body: some View {
         VStack(spacing: 10) {
+            if showLooks, let image = stripImage {
+                ScrollView(.horizontal) {
+                    Image(nsImage: image).resizable().scaledToFit().frame(height: 260)
+                }
+            } else {
             HStack {
                 Text("Before · Original").frame(maxWidth: .infinity)
                 Text("After · " + plan.style).frame(maxWidth: .infinity)
@@ -79,13 +97,42 @@ struct Comparison: View {
                         ProgressView("Updating preview…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
+            }
             if let error = plan.error {
                 Text(error).foregroundColor(.red).lineLimit(2)
             }
             ScrollView {
                 Text(plan.details).frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled).lineSpacing(3)
-            }.frame(height: 176)
+            }.frame(height: 136)
+            HStack {
+                Picker("Library", selection: $lut) {
+                    Text("None").tag("")
+                    ForEach(plan.options, id: \.self) { Text($0) }
+                }.frame(maxWidth: 380).onChange(of: lut) { _, value in
+                    if !value.isEmpty { creative = "" }
+                }
+                Text("Intensity \(Int((intensity * 100).rounded()))%")
+                Slider(value: $intensity, in: 0...1, step: 0.01).frame(width: 130)
+                if !plan.options.isEmpty {
+                    Menu("Compare (\(comparisons.count))") {
+                        ForEach(plan.options, id: \.self) { key in
+                            Button((comparisons.contains(key) ? "✓ " : "") + key) {
+                                if comparisons.contains(key) { comparisons.removeAll { $0 == key } }
+                                else { comparisons.append(key) }
+                            }
+                        }
+                        Button("Clear comparisons") { comparisons = [] }
+                    }.frame(width: 136)
+                }
+                if !plan.strip.isEmpty {
+                    Toggle("Compare stills", isOn: $showLooks)
+                        .onChange(of: showLooks) { _, value in
+                            if value { player.pause() } else { player.play() }
+                        }
+                }
+                if busy && showLooks { ProgressView().controlSize(.small) }
+            }
             HStack {
                 Button("Apply recommendations") { apply("recommended", clean: true) }
                 Button("Reset to conversion only") { apply("rec709", clean: true) }
@@ -109,14 +156,14 @@ struct Comparison: View {
                 Button("Load creative LUT…") {
                     let panel = NSOpenPanel()
                     panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
-                    if panel.runModal() == .OK, let url = panel.url { creative = url.path }
+                    if panel.runModal() == .OK, let url = panel.url { lut = ""; creative = url.path }
                 }
-                Button("Clear LUT") { creative = "" }.disabled(creative.isEmpty)
+                Button("Clear LUT") { creative = ""; lut = "" }.disabled(creative.isEmpty && lut.isEmpty)
                 Spacer()
                 Button("Apply & replay") { apply(custom ? "adjusted" : style) }
                 Button("Done") { app.terminate(nil) }
             }
-            Text("Selected creative LUT · " + (creative.isEmpty ? "None" : creative))
+            Text("Selected LUT · " + (lut.isEmpty ? (creative.isEmpty ? "None" : creative) : lut))
                 .font(.caption).lineLimit(1).truncationMode(.middle)
         }.padding().disabled(busy)
     }
@@ -135,5 +182,5 @@ let observer = NotificationCenter.default.addObserver(forName: NSWindow.willClos
     object: window, queue: .main) { _ in app.terminate(nil) }
 window.makeKeyAndOrderFront(nil)
 app.activate(ignoringOtherApps: true)
-player.play()
+if initial.strip.isEmpty { player.play() }
 app.run()

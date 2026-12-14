@@ -51,7 +51,12 @@ with tempfile.TemporaryDirectory() as temp:
             assert (pair["width"], pair["height"]) == (1080, 960)
             assert "median brightness" in json.loads((folder / "report.json").read_text())["description"]
             assert (folder / "after.mp4").read_bytes() != (folder / "before.mp4").read_bytes()
-    run(clip, root / "log", "--profile", "log", "--input-lut", root / "rec709/grade.cube",
+    # A generated Rec.709 look carries a creative-only input tag.
+    run(clip, root / "wrong", "--profile", "log", "--input-lut", root / "rec709/grade.cube", ok=False)
+    identity = root / "camera.cube"
+    identity.write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in range(2)
+                                                   for g in range(2) for r in range(2)))
+    run(clip, root / "log", "--profile", "log", "--input-lut", identity,
         "--style", "rec709", "--creative-lut", root / "night/grade.cube")
     assert np.allclose(read_cube(root / "log/grade.cube"), read_cube(root / "night/grade.cube"))
     assert original == hashlib.sha256(clip.read_bytes()).digest()
