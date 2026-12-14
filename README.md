@@ -4,6 +4,8 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 
 **Start with [Video Inspector](.agents/skills/video-inspector/README.md)** to check what the camera recorded. Use [Video Quality](.agents/skills/video-quality/README.md) to find moments worth reviewing before you cut.
 
+Read [Algorithms and methodology](ALGORITHMS_AND_METHODOLOGY.md) for the color pipeline, all ten optimization losses, independent validation rules and blind preference study. The [test report](TEST_REPORT.md) records measured results and limitations.
+
 ## Choose a skill
 
 | Task | Guide | Result |
