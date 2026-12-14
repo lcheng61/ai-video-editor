@@ -36,3 +36,5 @@
 - Use video-quality-validator for delivery requirements and original-file integrity. Run the standalone synthetic validator checks and ./verify.sh after validator changes.
 - Keep validation decisions separate from the grading optimizer. Never treat an intentionally different grade as a reference for compression scoring. Record missing evidence as unavailable.
 - Treat Phase 1 acceptance as scoped to technical screening. Keep human preferences and media local. Ask before major architecture changes, model installations or purchases.
+
+Keep closed-loop validation and final test samples separate from profiling. Never tune retries on final test results or treat LUT acceptance as export approval.

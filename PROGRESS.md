@@ -141,3 +141,7 @@ Implemented gated SDR reference scoring, frame alignment checks, native VMAF, PS
 ## Video quality validator Phase 4
 
 Added validate-lut with multi-candidate comparison, independent style checks, recipe reconstruction, source identity and disjoint sample selection. Reused the pure grading pipeline and fingerprint components. All 37 validator tests and ./verify.sh passed. On 0352, Faithful and Balanced Teal and Orange passed. Adaptive exceeded the provisional synthetic gamut limit without sampled footage excursions. See TEST_REPORT.md. Human review remains required pending Phase 5.
+
+## Phase 5 · Independent LUT feedback
+
+Added opt-in closed-loop grading, independent technical gates, serialized signature checks, bounded feedback, one-time final testing and local decision reports. Existing dependencies suffice. Full verification passed including 45 validator tests. DJI 0352 retained its original look after five attempts in 79.17 seconds. See TEST_REPORT.md for limitations. Next is Phase 6 project review and resumable batch inspection.

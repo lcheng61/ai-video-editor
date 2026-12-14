@@ -74,3 +74,20 @@ For your own verified unit-domain Rec.709 gamma 2.4 creative cube, use `shasum -
 Standalone 3D domains are supported for analysis. Unsupported 1D or shaper combinations fail closed. Inputs outside declared bounds use constant edge extension. Floating outputs may exceed display range. The 65³ grid for 4K is an output sampling density, independent of camera bit depth and the native grid of the reference LUT. Validation compares OCIO with independent Colour Science interpolation at 2,048 deterministic samples. It cannot prove camera compatibility. Perceptual measurements require a shared display space. For combined looks the closest reachable DJI baseline lattice patches approximate the chart. Without a baseline the combined transformation remains indivisible.
 
 The SQLite catalog and cached profiles live under `.cache/video-analysis/colors` or `$VIDEO_CACHE/colors`. Exact duplicates share a SHA-256. Compatible transforms are compared on a 13³ grid with RMS below 0.002 and maximum error below 0.04, or by verified pack identity. This screening can miss differences between samples. Fingerprints include analyzer version, transform, reference, method and notes in their cache key. Run `./verify.sh` for synthetic checks.
+
+## Validate adaptive grades before use
+
+From the repository root, choose an installed look and a source with a verified profile and matching technical LUT. For a batch run
+
+```bash
+source .venv/bin/activate
+python3 -m color_engine.cli adaptive-lut "$HOME/workplace/videos2" --suffix _D \
+  --look Original/teal-orange.cube --adaptation adaptive \
+  --closed-loop --max-attempts 5 --budget-seconds 300
+```
+
+For one clip, replace the directory with its path and omit `--suffix _D`. The default cap is five attempts per clip. The 300-second budget limits starting trials after profiling. Full source decoding, active trials and final verification can extend runtime, even in quick mode.
+
+Open each output folder's `validation_decision.md` for the verdict and `validation_decision.json` for sample times, measurements and retry feedback. Batch `ok` indicates completion. Check `accepted` before interpreting the result as an improvement. If evidence is insufficient, `grade.cube` retains the original look with its source conversion. Apply it once to the matching input. Decode failure blocks LUT generation.
+
+These provisional checks evaluate sampled color changes and artistic preservation. Inspect flagged results and validate rendered exports separately. Omitting `--closed-loop` keeps the existing optimizer workflow.

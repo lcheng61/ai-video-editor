@@ -52,4 +52,10 @@ The validator samples the same source pixels for all verified candidates. It exc
 - **inconclusive** indicates insufficient isolation, unreliable chart mapping, sparse samples or excessive bake error.
 - **unavailable** identifies incompatible, missing or inconsistent inputs.
 
-A technical rejection still takes priority. Otherwise the overall decision remains HUMAN_REVIEW_REQUIRED until independent improvement and feedback are implemented. Preserve the original transformation if the evidence is insufficient.
+A technical rejection takes priority. Standalone validate-lut still requires human review for artistic approval.
+
+## Closed-loop selection
+
+Require source integrity and isolated artistic preservation. Reserve at least three frames each for selection and a single final check outside profiling. Each split must show mean gain of at least 0.005 and positive gain on at least 60% of frames. Gain measures reduced display midpoint error and limited clipping relief supported by tonal spread. Protect dark or strongly colored lighting. No sensor detail recovery is implied.
+
+Reject growth above 0.002 in clipped fraction or 0.001 in excursion fraction, tail detail loss above 0.012, midpoint shift above 0.055 (0.012 protected), chroma change above 0.04 or temporal drift above 0.025. A qualifying split with any frame gain below -0.002 carries a warning. These are provisional normalized signal thresholds. Reoptimize only from selection feedback. Never retry from final test evidence. Keep the original when no adaptation qualifies.

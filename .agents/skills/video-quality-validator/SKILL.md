@@ -42,3 +42,9 @@ Use the original recording and the exact verified creative or combined look. Kee
 ```
 
 Read artistic_preservation.json and quality_report.md. Distinguish isolated creative deviations, technical shifts and export interpolation error. An inconclusive or unavailable comparison cannot establish preservation. Do not claim subjective approval, skin detection, exact creator intent or technical improvement from these results.
+
+## Independent adaptation checks
+
+Run `.venv/bin/python3 -m color_engine.cli adaptive-lut clip.mp4 --look Original/teal-orange.cube --closed-loop --max-attempts 5 --budget-seconds 300` with a compatible installed look. This combines adaptive-lut and video-quality-validator. Read validation_decision.md and validation_decision.json before using grade.cube. A successful batch item can contain the original grade when improvement is uncertain. Validate any rendered export separately.
+
+Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ClosedLoopChecks`.

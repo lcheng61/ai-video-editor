@@ -205,6 +205,8 @@ def evaluate_one(source, record, pipe, path, limits):
     without = pipe.evaluate(raw, p, omit_correction=True)
     exported = baked(raw)
     used = data["frames"]["training"] + data["frames"]["held_out"]
+    for group in ("profiling", "validation", "final_test"):
+        used = used + data["frames"].get(group, [])
     require(
         isinstance(used, list)
         and 0 < len(used) <= 200

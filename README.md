@@ -226,3 +226,20 @@ python3 -m quality_engine validate-lut "$clip" --original-lut "$look" \
 For an existing grade, skip generation and pass its exact path with --adaptive-lut. Use --mode quick for a faster first check. Add --profile rec709 only for a confirmed Rec.709 source without camera tags.
 
 Read the candidate table in quality_report.md and the separate signatures and footage samples in artistic_preservation.json. A preserved signature means the isolated creative adjustments stayed within the provisional limits. It does not prove improved footage. Review deviated or inconclusive candidates against the untouched look. The [validation policy](.agents/skills/video-quality-validator/references/validation-policy.md) explains color domains, recipe checks and limitations.
+
+## Validate adaptive grades before use
+
+From the repository root, choose an installed look and a source with a verified profile and matching technical LUT. For a batch run
+
+```bash
+source .venv/bin/activate
+python3 -m color_engine.cli adaptive-lut "$HOME/workplace/videos2" --suffix _D \
+  --look Original/teal-orange.cube --adaptation adaptive \
+  --closed-loop --max-attempts 5 --budget-seconds 300
+```
+
+For one clip, replace the directory with its path and omit `--suffix _D`. The default cap is five attempts per clip. The 300-second budget limits starting trials after profiling. Full source decoding, active trials and final verification can extend runtime, even in quick mode.
+
+Open each output folder's `validation_decision.md` for the verdict and `validation_decision.json` for sample times, measurements and retry feedback. Batch `ok` indicates completion. Check `accepted` before interpreting the result as an improvement. If evidence is insufficient, `grade.cube` retains the original look with its source conversion. Apply it once to the matching input. Decode failure blocks LUT generation.
+
+These provisional checks evaluate sampled color changes and artistic preservation. Inspect flagged results and validate rendered exports separately. Omitting `--closed-loop` keeps the existing optimizer workflow.

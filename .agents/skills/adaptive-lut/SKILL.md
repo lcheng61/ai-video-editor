@@ -24,3 +24,9 @@ a new output folder. Never force a conflicting transform or stack Log conversion
 Run `.venv/bin/python3 .agents/skills/adaptive-lut/scripts/test_adaptive_lut.py` for an isolated synthetic test.
 
 For an independent technical screen of a local rendered file use [Video Quality Validator](../video-quality-validator/SKILL.md). For an independent mathematical signature check, keep adaptation.json beside grade.cube and use validate-lut with the same source and original look. A preserved signature does not approve the grade.
+
+## Independent adaptation checks
+
+Run `.venv/bin/python3 -m color_engine.cli adaptive-lut clip.mp4 --look Original/teal-orange.cube --closed-loop --max-attempts 5 --budget-seconds 300` with a compatible installed look. This combines adaptive-lut and video-quality-validator. Read validation_decision.md and validation_decision.json before using grade.cube. A successful batch item can contain the original grade when improvement is uncertain. Validate any rendered export separately.
+
+Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ClosedLoopChecks`.

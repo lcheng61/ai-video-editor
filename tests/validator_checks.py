@@ -842,5 +842,192 @@ class ArtisticChecks(unittest.TestCase):
         self.assertTrue(r["unchanged"])
 
 
+class ClosedLoopChecks(unittest.TestCase):
+    def test_no_credit_for_black_lift(self):
+        from quality_engine.acceptance import compare_frame
+
+        black = np.zeros((128, 3))
+        r = compare_frame(black, black, black + 0.01, False)
+        self.assertGreater(r["clip_gain"], 0)
+        self.assertEqual(r["credited_clip_gain"], 0)
+        self.assertLessEqual(r["gain"], 0)
+
+    def test_lighting_and_artifacts(self):
+        from quality_engine.acceptance import evaluate
+        from color_engine.core import identity
+
+        x = np.tile(np.linspace(0.2, 0.36, 128)[:, None], (1, 3))
+        pixels = [(i, x) for i in range(6)]
+
+        def assess(fn, protect=False):
+            return evaluate(pixels, identity, identity, fn, protect)
+
+        self.assertEqual(assess(lambda x: x + 0.018)["status"], "ACCEPT")
+        self.assertEqual(assess(lambda x: x + 0.018, True)["status"], "REJECT")
+        self.assertEqual(assess(identity)["status"], "HUMAN_REVIEW_REQUIRED")
+        self.assertEqual(assess(lambda x: x - 0.018)["status"], "REJECT")
+        self.assertIn(
+            "clipping", assess(lambda x: np.where(x > 0.35, 1, x + 0.018))["failures"]
+        )
+        self.assertIn("highlights", assess(lambda x: x * 0 + 0.3)["failures"])
+        mixed = pixels[:5] + [(6, x + 0.15)]
+        self.assertEqual(
+            evaluate(mixed, identity, identity, lambda x: x + 0.01)["status"],
+            "ACCEPT_WITH_WARNINGS",
+        )
+
+    def test_disjoint_samples(self):
+        from color_engine.loop import split
+
+        used = [0, 0.5, 1, 2, 4]
+        a, b = split(dict(fps=30, duration=5), used)
+        self.assertEqual((len(a), len(b)), (6, 6))
+        self.assertTrue(all(abs(t - u) > 0.05 for t in a + b for u in used))
+        self.assertTrue(all(abs(t - u) > 0.05 for t in a for u in b))
+
+    def test_safe_bounds(self):
+        from color_engine.loop import adjust
+
+        s = adjust(
+            "adaptive",
+            dict(bounds={"mid": [-0.005, 0.005]}),
+            ["gamut_increase"],
+            {"saturation": 0.002},
+        )
+        self.assertAlmostEqual(s["bounds"]["saturation"][1], 0.001)
+        self.assertEqual(s["bounds"]["mid"], [-0.005, 0.005])
+
+    def trial(self, statuses, test, limit=5, duplicate=False):
+        from color_engine.loop import search
+
+        calls = []
+
+        def propose(i, settings):
+            state, gain = statuses[i - 1]
+            return dict(
+                index=i,
+                parameters={},
+                failures=["lighting"],
+                status=state,
+                reason="fixture",
+                gain=gain,
+                sha256="same" if duplicate else str(i),
+            )
+
+        def final(best):
+            calls.append(best["index"])
+            return dict(status=test, reason="fixture")
+
+        r = search(propose, final, "faithful", {}, limit, float("inf"))
+        return r, calls
+
+    def test_retry_limits_and_repeat(self):
+        attempts = [("REJECT", -0.1)] * 5
+        r, calls = self.trial(attempts, "ACCEPT")
+        self.assertEqual(len(r["attempts"]), 5)
+        self.assertEqual(calls, [])
+        self.assertIsNone(r["selected"])
+        self.assertEqual(r["attempts"][0]["feedback"]["action"], "REOPTIMIZE")
+        for n in (1, 3):
+            r, _ = self.trial(attempts, "ACCEPT", n)
+            self.assertEqual(len(r["attempts"]), n)
+        r, _ = self.trial(attempts, "ACCEPT", duplicate=True)
+        self.assertEqual(len(r["attempts"]), 2)
+        from color_engine.loop import search
+
+        r = search(None, None, "faithful", {}, 5, 0)
+        self.assertEqual(len(r["attempts"]), 0)
+
+    def test_final_only_once(self):
+        history = [("ACCEPT_WITH_WARNINGS", 0.02), ("REJECT", 0.1), ("ACCEPT", 0.01)]
+        r, calls = self.trial(history, "ACCEPT")
+        self.assertEqual(calls, [1])
+        self.assertEqual(r["selected"], 1)
+        r, calls = self.trial(history, "REJECT")
+        self.assertEqual(calls, [1])
+        self.assertIsNone(r["selected"])
+        self.assertEqual(r["status"], "REJECT")
+
+    def test_integrity(self):
+        from quality_engine.acceptance import integrity_problem
+
+        self.assertEqual(integrity_problem({}, dict(status="fail"))[0], "REJECT")
+        self.assertEqual(
+            integrity_problem(dict(timing="variable"), dict(status="pass"))[0],
+            "HUMAN_REVIEW_REQUIRED",
+        )
+
+    def test_end_to_end(self):
+        from color_engine.designer import create
+        from color_engine.core import sha
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            create(root, "natural", 17)
+            src = root / "medium.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=0x444444:s=192x108:r=24:d=3,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709",
+                    "-c:v",
+                    "libx264",
+                    "-x264-params",
+                    "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+                    src,
+                ],
+                check=True,
+            )
+            before = sha(src)
+
+            def grade(name, *extra):
+                out = root / name
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "color_engine.cli",
+                        "adaptive-lut",
+                        src,
+                        "--library",
+                        root,
+                        "--profile",
+                        "rec709",
+                        "--look",
+                        "natural.cube",
+                        "--mode",
+                        "quick",
+                        "--out",
+                        out,
+                        *extra,
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(
+                    result.returncode, 0, result.stderr[-400:] + result.stdout
+                )
+                return out
+
+            out = grade("validated", "--closed-loop", "--max-attempts", "2")
+            r = json.loads((out / "validation_decision.json").read_text())
+            self.assertEqual(r["status"], "ACCEPT")
+            self.assertEqual(r["output_sha256"], sha(out / "grade.cube"))
+            self.assertEqual(len(r["final"]["frames"]), 6)
+            original = grade("reference", "--adaptation", "original")
+            fallback = grade("fallback", "--closed-loop", "--samples", "1")
+            self.assertEqual(sha(original / "grade.cube"), sha(fallback / "grade.cube"))
+            self.assertIsNone(
+                json.loads((fallback / "validation_decision.json").read_text())[
+                    "selected"
+                ]
+            )
+            self.assertEqual(sha(src), before)
+
+
 if __name__ == "__main__":
     unittest.main()

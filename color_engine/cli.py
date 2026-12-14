@@ -179,15 +179,6 @@ def process(path, folder, report, args):
     )
     if args.anchor and args.anchor["look"] != look["id"]:
         raise ValueError("Matching requires one consistent look")
-    values, decision = optimize(
-        pipe, train, hold, args.adaptation, args.config, size, args.anchor, args.protect
-    )
-    lut = folder / "grade.cube"
-    save_cube(lut, values, "Local grade")
-    baked = Table(lut)
-    audit = independent(baked)
-    if not audit["passed"]:
-        raise ValueError("Baked grade failed independent interpolation validation")
     provenance = dict(
         camera=base,
         look=look,
@@ -195,14 +186,36 @@ def process(path, folder, report, args):
         source_identity=source_identity(path),
         pipeline_version=1,
         grid=size,
-        sha256=sha(lut),
         input=result["profile"],
         output="BT.709 display gamma 2.4",
-        interpolation=audit,
         frames=times,
         anchor=args.anchor,
-        decision=decision,
     )
+    if getattr(args, "closed_loop", False):
+        from .loop import run as validate_grade
+
+        values, decision = validate_grade(
+            path, folder, pipe, train, hold, data, provenance, args
+        )
+        result["validation"] = decision["validation"]
+    else:
+        values, decision = optimize(
+            pipe,
+            train,
+            hold,
+            args.adaptation,
+            args.config,
+            size,
+            args.anchor,
+            args.protect,
+        )
+    lut = folder / "grade.cube"
+    save_cube(lut, values, "Local grade")
+    baked = Table(lut, expected=decision.get("verified_sha256"))
+    audit = independent(baked)
+    if not audit["passed"]:
+        raise ValueError("Baked grade failed independent interpolation validation")
+    provenance.update(sha256=baked.digest, interpolation=audit, decision=decision)
     dump(folder / "adaptation.json", provenance)
     # Input-specific assets must never be automatically stacked as generic looks.
     dump(
@@ -274,7 +287,28 @@ def main(task, argv=None):
         p.add_argument("--choices", type=Path)
     if task == "shot-matching":
         p.add_argument("--reference", type=Path, required=True)
+    if task == "adaptive-lut":
+        p.add_argument(
+            "--closed-loop",
+            action="store_true",
+            help="Validate and retry before selecting the grade",
+        )
+        p.add_argument("--max-attempts", type=int, choices=range(1, 6))
+        p.add_argument(
+            "--budget-seconds",
+            type=int,
+            help="Per-clip soft deadline for starting retries",
+        )
     args = p.parse_args(argv)
+    if task == "adaptive-lut":
+        if not args.closed_loop and (
+            args.max_attempts is not None or args.budget_seconds is not None
+        ):
+            p.error("Retry options require --closed-loop")
+        if args.budget_seconds is not None and args.budget_seconds < 1:
+            p.error("Budget must be positive")
+        args.max_attempts = args.max_attempts or 5
+        args.budget_seconds = args.budget_seconds or 300
     if (args.profile == "log") != bool(args.input_lut):
         p.error("Use an explicit --input-lut only with --profile log")
     args.items, _ = scan([args.library])
