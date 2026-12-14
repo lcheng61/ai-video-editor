@@ -21,7 +21,8 @@ from color_engine.registry import scan
 def options(argv):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "action", choices=("validate", "compare", "validate-export", "validate-lut")
+        "action",
+        choices=("batch", "validate", "compare", "validate-export", "validate-lut"),
     )
     p.add_argument("video", type=Path)
     p.add_argument("processed", type=Path, nargs="?")
@@ -47,7 +48,26 @@ def options(argv):
         action="append",
         help="Candidate grade.cube. Repeat for additional versions.",
     )
+    p.add_argument(
+        "--review", action="store_true", help="Create an offline quality viewer"
+    )
+    p.add_argument(
+        "--grades",
+        type=Path,
+        help="Batch JSON mapping relative filenames to original and candidates",
+    )
+    p.add_argument("--resume", action="store_true")
+    p.add_argument("--recursive", action="store_true")
+    p.add_argument("--prefix", default="")
+    p.add_argument("--suffix", default="")
+    p.add_argument("--extension", action="append")
     a = p.parse_args(argv)
+    if a.action != "batch" and (
+        a.grades or a.resume or a.recursive or a.prefix or a.suffix or a.extension
+    ):
+        p.error("Directory options require batch")
+    if a.resume and not a.out:
+        p.error("--resume requires --out")
     if a.action == "validate-lut":
         if not a.original_lut or not a.adaptive_lut:
             p.error(
@@ -65,6 +85,10 @@ def options(argv):
         )
     if a.samples is not None and not 1 <= a.samples <= 100:
         p.error("Use 1–100 samples")
+    if a.action == "batch":
+        if not a.video.is_dir():
+            p.error("Batch requires a directory")
+        return a
     if a.processed:
         a.reference, a.video = a.video, a.processed
     for path in (a.video, a.reference):
@@ -175,7 +199,7 @@ def record(path, profile, cfg, a, items, signature=None):
     )
 
 
-def validate(a):
+def validate(a, shared=None):
     start = time.perf_counter()
     cfg = json.loads((SKILL / "configs" / (a.mode + ".json")).read_text())
     if a.samples:
@@ -187,11 +211,15 @@ def validate(a):
         "validation-%Y%m%d-%H%M%S-%f"
     )
     folder.mkdir(parents=True, exist_ok=False)
-    tools = versions()
+    tools = shared[0] if shared else versions()
     items, errors = (
-        scan([a.library])
-        if a.profile == "auto" or (a.reference and a.candidate_profile == "auto")
-        else ({}, {})
+        shared[1]
+        if shared
+        else (
+            scan([a.library])
+            if a.profile == "auto" or (a.reference and a.candidate_profile == "auto")
+            else ({}, {})
+        )
     )
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -295,7 +323,7 @@ def validate(a):
         if r["artistic"]["status"] == "measured":
             r["unavailable"].remove("artistic preservation")
         r["limits"].append(
-            "LUT signatures evaluate mathematical behavior. A technical improvement gate is pending."
+            "LUT signatures evaluate mathematical behavior. Use adaptive-lut --closed-loop for independent improvement checks."
         )
     issues = report.evaluate(r)
     status = "ACCEPT"
@@ -342,6 +370,12 @@ def validate(a):
         },
     )
     report.write(folder, r)
+    if a.review:
+        from .viewer import build
+
+        build(folder, r, items)
+    if shared:
+        return r
     print(
         json.dumps(
             dict(
@@ -357,7 +391,12 @@ def validate(a):
 
 def main(argv=None):
     try:
-        return validate(options(argv))
+        a = options(argv)
+        if a.action == "batch":
+            from .batch import run
+
+            return run(a, validate, versions())
+        return validate(a)
     except (
         OSError,
         ValueError,

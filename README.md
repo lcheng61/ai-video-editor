@@ -243,3 +243,42 @@ For one clip, replace the directory with its path and omit `--suffix _D`. The de
 Open each output folder's `validation_decision.md` for the verdict and `validation_decision.json` for sample times, measurements and retry feedback. Batch `ok` indicates completion. Check `accepted` before interpreting the result as an improvement. If evidence is insufficient, `grade.cube` retains the original look with its source conversion. Apply it once to the matching input. Decode failure blocks LUT generation.
 
 These provisional checks evaluate sampled color changes and artistic preservation. Inspect flagged results and validate rendered exports separately. Omitting `--closed-loop` keeps the existing optimizer workflow.
+
+## Review a whole project locally
+
+1. From the repository root, activate the environment and choose a fresh report folder. Professional mode checks full decoding, native crops and temporal events. For faster screening add `--mode quick`. Quick mode leaves the clip for human review.
+
+```bash
+source .venv/bin/activate
+python3 -m quality_engine batch "$HOME/workplace/videos2" \
+  --suffix _D --out reports/my-review
+open reports/my-review/batch_summary.html
+```
+
+2. For subfolders add `--recursive`. Combine `--prefix DJI_` and `--suffix _D` to filter the filename stem. Repeat `--extension mp4 --extension mov` to restrict formats. Stop with Control-C. To resume, repeat the batch command with the same output directory and add `--resume`. Checksums are read even on cache hits. Changed inputs and settings get new report folders. Resume refreshes the summary for the current selection. Use a fresh directory for damaged reports.
+
+3. Read the highest-priority clips first. Each name opens an offline viewer. Review the action and confidence, click an issue to seek, and inspect the contact sheet. Up to nine timestamps receive sampled scopes. The top timestamp also gets a full-resolution decoded PNG where possible. Allow disk space for these stills. Sampled scopes show the candidate video or source baseline, including the verified display conversion when available. Playback and native stills use the video directly. Browser codec support varies. Outliers require at least four usable clips and can reflect intentional lighting.
+
+4. For paired playback, control the left player. The right follows approximately. Use the wipe for aligned footage. For a verified creative LUT comparison, keep adaptation.json beside each grade.cube. Open review.html in the printed output folder.
+
+```bash
+python3 -m quality_engine compare original.mp4 graded.mp4 --review
+python3 -m quality_engine validate-lut source.MP4 --review \
+  --original-lut "$HOME/LUTs/Original/teal-orange.cube" \
+  --adaptive-lut faithful/grade.cube --adaptive-lut balanced/grade.cube
+```
+
+5. For project LUT comparisons, append `--grades grades.json` to the batch command. Map every selected clip by its path relative to the input directory. LUT paths are absolute or relative to the mapping file. For example, a project with one selected clip can use
+
+```json
+{
+  "source.MP4": {
+    "original": "looks/teal-orange.cube",
+    "candidates": ["faithful/grade.cube", "balanced/grade.cube"]
+  }
+}
+```
+
+6. Select a verified candidate to compare its sampled still with the original look. Approve or reject records a personal preference. Use **Export decision** to save JSON because browser storage for local files varies. Preferences never change automated decisions or media. Keep reports private because they contain local paths and extracted images.
+
+The batch also writes batch_summary.csv and batch_summary.json. Exit code 1 indicates at least one rejected or failed item. The remaining clips still run. Exit code 2 indicates a command or configuration failure.

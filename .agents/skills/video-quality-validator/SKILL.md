@@ -48,3 +48,15 @@ Read artistic_preservation.json and quality_report.md. Distinguish isolated crea
 Run `.venv/bin/python3 -m color_engine.cli adaptive-lut clip.mp4 --look Original/teal-orange.cube --closed-loop --max-attempts 5 --budget-seconds 300` with a compatible installed look. This combines adaptive-lut and video-quality-validator. Read validation_decision.md and validation_decision.json before using grade.cube. A successful batch item can contain the original grade when improvement is uncertain. Validate any rendered export separately.
 
 Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ClosedLoopChecks`.
+
+## Project review
+
+Run from the repository root with a fresh output path.
+
+```sh
+.venv/bin/python3 -m quality_engine batch "$HOME/workplace/videos2" --suffix _D --out reports/my-review
+```
+
+Add --resume with the same output path after interruption. Read batch_summary.json for review order and errors. Open batch_summary.html locally for the offline viewer. Use --recursive, --prefix, --suffix and repeated --extension filters as needed. Use --grades with a per-clip mapping as described in README.md. Add --review to single validation commands to create review.html.
+
+Keep all stills, paths, playback and decisions local. Only the user records artistic preferences. Outliers and sampled scopes guide inspection. Browser playback can drift or lack codec support. Use a new report directory if cached results are damaged. Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ProjectReview`.

@@ -1,6 +1,6 @@
 # Independent video quality validation
 
-The current scope covers Phases 0 through 5. Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
+The current scope covers Phases 0 through 6. Each future phase requires synthetic positive and negative controls, an isolated test command, full verification, measured resource use, documented limitations and local reports. No model downloads without approval.
 
 | Phase | Acceptance criteria | Status |
 |---|---|---|
@@ -10,8 +10,8 @@ The current scope covers Phases 0 through 5. Each future phase requires syntheti
 | 3 Reference metrics | Require same-grade confirmation and check temporal, format and model compatibility before per-frame and aggregate VMAF, SSIM, MS-SSIM and PSNR. Benchmark CAMBI on known native gradients | Implemented for tagged matched SDR pairs. Synthetic benchmarks recorded |
 | 4 Art direction | Compare original and adapted signatures in compatible domains with independent probes and a verified technical baseline. Keep technical corrections separate | Implemented with independent metrics and recipe checks |
 | 5 Feedback | Separate optimizer, validator and final holdouts. Test fallback, reject, reoptimize and human review. Cap attempts at five and retain best valid candidate | Implemented with provisional thresholds |
-| 6 Project review | Resumable, isolated batch results and outliers. Synchronized local inspection, scopes, issues, preferences and contact sheets | Next |
-| 7 Optional models | Review rights, approve installs, benchmark CPU and MPS, report missing models explicitly | Research only |
+| 6 Project review | Resumable, isolated batch results and outliers. Synchronized local inspection, scopes, issues, preferences and contact sheets | Offline viewer and resumable batch implemented |
+| 7 Optional models | Review rights, approve installs, benchmark CPU and MPS, report missing models explicitly | Next, subject to model rights and installation approval |
 | 8 Calibration | Approximately 20 representative DJI clips, disjoint calibration and final groups, five grading variants and independent human judgments | Pending |
 
 Phase 1 uses cadence evidence for possible timing problems. Repeated content, missing visual events and real lip sync need additional analysis. It measures display-level shadow and highlight tails, cast, saturation and separation. Recovering a transfer curve, identifying people or inferring scene exposure from an unknown image is outside these measurements. Phase 3 requires co-registered references and Phase 4 handles LUT approximation and skin patches.

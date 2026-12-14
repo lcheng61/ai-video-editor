@@ -22,3 +22,5 @@ the reported path, permissions and exact recording mode before retrying in
 a new output folder. Never force a conflicting transform or stack Log conversions.
 
 Run `.venv/bin/python3 .agents/skills/color-viewer/scripts/test_color_viewer.py` for an isolated synthetic test.
+
+For paired local videos use the sibling video-quality-validator with `.venv/bin/python3 -m quality_engine compare original.mp4 graded.mp4 --review`. Open review.html locally. For original and adapted LUTs on one source frame use validate-lut --review with verified recipes. Confirm playback alignment manually and leave preference decisions to the user. See README.md for batch review and limitations.

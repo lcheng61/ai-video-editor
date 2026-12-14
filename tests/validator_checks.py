@@ -819,6 +819,7 @@ class ArtisticChecks(unittest.TestCase):
                 "-m",
                 "quality_engine",
                 "validate-lut",
+                "--review",
                 self.source,
                 "--original-lut",
                 self.look,
@@ -840,6 +841,44 @@ class ArtisticChecks(unittest.TestCase):
         self.assertEqual(r["status"], "preserved")
         self.assertEqual(r["source_check"], "local file identity")
         self.assertTrue(r["unchanged"])
+        mapping = self.root / "grades.json"
+        mapping.write_text(
+            json.dumps(
+                {
+                    self.source.name: dict(
+                        original=self.look.name,
+                        candidates=[str(cube), str(self.root / "missing.cube")],
+                    )
+                }
+            )
+        )
+        batch = self.root / "project"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "quality_engine",
+                "batch",
+                self.root,
+                "--prefix",
+                "synthetic",
+                "--grades",
+                mapping,
+                "--mode",
+                "quick",
+                "--profile",
+                "rec709",
+                "--out",
+                batch,
+            ],
+            capture_output=True,
+            check=True,
+        )
+        row = json.loads((batch / "batch_summary.json").read_text())[0]
+        self.assertIn("preserved", row["looks"])
+        self.assertIn("unavailable", row["looks"])
+        self.assertTrue((dest / "looks" / "panel-3.png").is_file())
+        self.assertIn('"panels": true', (dest / "review.html").read_text())
 
 
 class ClosedLoopChecks(unittest.TestCase):
@@ -1027,6 +1066,141 @@ class ClosedLoopChecks(unittest.TestCase):
                 ]
             )
             self.assertEqual(sha(src), before)
+
+
+class ProjectReview(unittest.TestCase):
+    def test_priority(self):
+        from quality_engine.batch import rank
+
+        rows = [
+            dict(clip=str(i), status="ACCEPT", warnings=0, critical=0, median_luma=x)
+            for i, x in enumerate([0.4, 0.42, 0.4, 0.9])
+        ]
+        rows.append(dict(clip="bad", status="REJECT", warnings=0, critical=1))
+        rank(rows)
+        self.assertEqual(rows[0]["clip"], "bad")
+        self.assertEqual(rows[1]["outliers"], ["median_luma"])
+        self.assertTrue(rows[1]["review"])
+        self.assertEqual(rows[1]["status"], "ACCEPT")
+
+    def test_batch_resume(self):
+        import cv2
+
+        with TemporaryDirectory() as work:
+            base = Path(work)
+            src = base / "input"
+            sub = src / "other"
+            sub.mkdir(parents=True)
+            target = base / "reports"
+            clip = sub / "A<test>_D.MP4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=black:s=160x90:r=10:d=1",
+                    clip,
+                ],
+                check=True,
+            )
+            (src / "A_bad_D.mp4").write_bytes(b"broken")
+            (src / "B_D.mp4").write_bytes(b"skip")
+            (src / "A_bad_D.mov").write_bytes(b"skip")
+            (src / "A_bad.mp4").write_bytes(b"skip")
+            cmd = [
+                sys.executable,
+                "-m",
+                "quality_engine",
+                "batch",
+                src,
+                "--out",
+                target,
+                "--mode",
+                "quick",
+                "--profile",
+                "rec709",
+                "--recursive",
+                "--prefix",
+                "A",
+                "--suffix",
+                "_D",
+                "--extension",
+                "mp4",
+            ]
+
+            def run(*args):
+                proc = subprocess.run([*cmd, *args], capture_output=True)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                return json.loads((target / "batch_summary.json").read_text())
+
+            rows = run()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["status"], "REJECT")
+            self.assertFalse(rows[1]["cached"])
+            self.assertIn("&lt;test&gt;", (target / "batch_summary.html").read_text())
+            page = target / rows[1]["viewer"]
+            self.assertNotIn("<test>", page.read_text())
+            self.assertIn("near_black", page.read_text())
+            self.assertTrue((page.parent / "contact.jpg").exists())
+            self.assertEqual(
+                cv2.imread(str(page.parent / "native.png"), -1).shape, (90, 160, 3)
+            )
+            self.assertEqual(
+                cv2.imread(str(page.parent / "scope-0.png"), -1).shape, (360, 640)
+            )
+            self.assertTrue(all(r["cached"] for r in run("--resume")))
+            self.assertFalse(
+                any(r["cached"] for r in run("--resume", "--samples", "2"))
+            )
+            (src / "A_bad_D.mp4").write_bytes(b"different")
+            rows = run("--resume")
+            self.assertFalse(rows[0]["cached"])
+            self.assertTrue(rows[1]["cached"])
+
+    def test_pair(self):
+        with TemporaryDirectory() as work:
+            path = Path(work) / "src.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=s=160x90:r=10:d=1",
+                    path,
+                ],
+                check=True,
+            )
+            target = Path(work) / "paired"
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "quality_engine",
+                    "compare",
+                    path,
+                    path,
+                    "--review",
+                    "--out",
+                    target,
+                    "--profile",
+                    "rec709",
+                    "--candidate-profile",
+                    "rec709",
+                    "--mode",
+                    "quick",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            html = (target / "review.html").read_text()
+            self.assertEqual(html.count(path.resolve().as_uri()), 2)
+            self.assertNotIn("/*REPORT*/", html)
 
 
 if __name__ == "__main__":

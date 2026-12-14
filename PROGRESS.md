@@ -145,3 +145,7 @@ Added validate-lut with multi-candidate comparison, independent style checks, re
 ## Phase 5 · Independent LUT feedback
 
 Added opt-in closed-loop grading, independent technical gates, serialized signature checks, bounded feedback, one-time final testing and local decision reports. Existing dependencies suffice. Full verification passed including 45 validator tests. DJI 0352 retained its original look after five attempts in 79.17 seconds. See TEST_REPORT.md for limitations. Next is Phase 6 project review and resumable batch inspection.
+
+## Phase 6 · Project review
+
+Added offline review pages and resumable project validation with per-clip LUT mappings, issue navigation, sampled scopes, priority stills, comparison controls and local decisions. Existing dependencies suffice. All 48 validator tests and ./verify.sh passed. Three DJI clips took 14.348 s in Quick and 0.326 s on resume. See TEST_REPORT.md for scope. Next is Phase 7 optional model evaluation subject to licensing and approval for large installs.

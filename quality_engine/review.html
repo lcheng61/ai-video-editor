@@ -1,0 +1,122 @@
+<!doctype html><html lang=en><meta charset=utf-8>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Quality review</title>
+<style>
+body{background:#0f151c;color:#e3ecf5;font:16px/1.5 system-ui;margin:4vw auto;width:min(94%,1200px)}
+header,section{margin:20px 0;padding:20px;border:1px solid #314152;border-radius:15px;background:#17212d}
+h1,h2{margin:0 0 8px;overflow-wrap:anywhere}h2{font-size:19px}
+small,a,#status{color:#72dece}button,select{background:#233749;color:inherit;border:1px solid #456178;border-radius:7px;padding:9px;margin:3px;cursor:pointer}
+button:hover,button:focus{border-color:#72dece}#events button{text-align:left;width:99%}
+#events{max-height:380px;overflow:auto}.critical{color:#ff998a}.warning{color:#ffd082}
+#players{display:flex;gap:1%}video{width:49%;background:black;max-height:58vh}video:only-child{width:100%}
+#overlay{position:relative}#overlay>*{width:100%;display:block}#overlay>:last-child{position:absolute;inset:0;height:100%;object-fit:contain;pointer-events:none}
+img,canvas{max-width:100%}canvas{width:100%;cursor:crosshair}pre{overflow:auto;max-height:320px}input{width:100%}
+</style>
+<header><small>LOCAL REVIEW / VQVE</small><h1 id=name></h1><b id=status></b><p id=reason></p><a href="quality_report.json">Measurements</a> · <a href="frame_metrics.csv">Frame data</a></header>
+<section><h2 id=caption>Source playback</h2><div id=players></div><div id=overlay hidden></div><div id=tools></div><p id=time></p>
+<canvas id=plot width=1000 height=140></canvas><small>Sampled median luma in mint · Chroma in gold · Detected cuts in gray · Click to seek</small><div id=shots></div></section>
+<section><h2>Review queue</h2><select id=filter><option>All</option><option>critical</option><option>warning</option><option>informational</option><option>Low confidence</option><option>Human review required</option></select><div id=events></div></section>
+<section id=frames hidden><h2>Priority frames</h2><img src="contact.jpg" alt="Contact sheet"><div id=times></div>
+<div id=scopes hidden><p>Waveform and RGB parade above · Cb/Cr vectorscope and luma histogram below</p><img id=scope alt="Sampled scopes"></div></section>
+<section id=art hidden><h2>Artistic signature</h2><a href="looks/review.html">All looks on one frame</a><div id=looks></div><pre id=signature></pre></section>
+<section><h2>Personal decision</h2><small>Saved in this browser when available. Export a local copy for a durable record. Automated results stay unchanged.</small><div id=choices></div><p id=saved></p></section>
+<script>
+const d=/*REPORT*/, $=id=>document.getElementById(id)
+function add(id,tag,text,fn){
+ const e=document.createElement(tag)
+ e.textContent=text
+ if(fn)e.onclick=fn
+ $(id).append(e)
+ return e
+}
+for(const key of ['name','status','reason'])$(key).textContent=d[key]
+for(const note of d.notes)add('reason','div',note)
+add('reason','div','Playback and native still use decoded source values. Sampled scopes and contact sheet use the verified display transform when available.')
+const videos=d.clips.map(src=>{const v=add('players','video',''); v.onerror=()=>{$('time').textContent='Browser cannot play this source. Inspect the local stills and measurements.'};v.controls=true;v.preload='metadata';v.src=src;return v})
+const [left,right]=videos
+function seek(t){
+ for(const v of videos)if(v.readyState)v.currentTime=t;else v.addEventListener('loadedmetadata',()=>v.currentTime=t,{once:true})
+ $('time').textContent='Requested '+t.toFixed(3)+' s'
+ const i=d.times.indexOf(t)
+ if(i>=0&&d.display){$('scope').src='scope-'+i+'.png';$('scopes').hidden=false}
+ else $('scopes').hidden=true
+}
+const wipe=add('tools','input','')
+wipe.type='range';wipe.value=50;wipe.hidden=true;wipe.ariaLabel='Before and after'
+wipe.oninput=()=>{$('overlay').lastChild.style.clipPath='inset(0 0 0 '+wipe.value+'%)'}
+function overlay(a,b){
+ $('overlay').replaceChildren(a,b)
+ $('overlay').hidden=false;wipe.hidden=false;wipe.oninput()
+}
+if(right){
+ $('caption').textContent='Reference left · Candidate right · Control playback from the left'
+ right.muted=true;right.controls=false
+ add('tools','button','Play / pause',()=>left.paused?left.play():left.pause())
+ const sync=()=>{if(Math.abs(left.currentTime-right.currentTime)>.12)right.currentTime=left.currentTime}
+ left.onplay=()=>{sync();right.play().catch(()=>{$('time').textContent='Paired playback unavailable'})}
+ left.onpause=()=>right.pause()
+ left.onseeked=left.ontimeupdate=sync
+ left.onratechange=()=>right.playbackRate=left.playbackRate
+ add('tools','button','Wipe',()=>overlay(left,right))
+ add('tools','button','Side by side',()=>{$('players').append(left,right);wipe.hidden=true;$('overlay').hidden=true})
+}
+const ctx=$('plot').getContext('2d'),duration=d.duration||1
+for(const t of d.cuts){ctx.fillStyle='#718096';ctx.fillRect(1000*t/duration,0,1,140)}
+for(const k of [1,2]){
+ ctx.strokeStyle=ctx.fillStyle=k===1?'#72dece':'#ffd082';ctx.lineWidth=2;ctx.beginPath()
+ for(const sample of d.samples){const x=1000*sample[0]/duration,y=138-136*sample[k];ctx.lineTo(x,y);ctx.fillRect(x-2,y-2,5,5)}
+ ctx.stroke()
+}
+$('plot').onclick=e=>seek(duration*e.offsetX/$('plot').clientWidth)
+if(d.cuts.length)for(const [i,t] of [0,...d.cuts].entries())add('shots','button','Shot '+(i+1)+' · '+t.toFixed(2)+'s',()=>seek(t))
+function show(){
+ const f=$('filter').value
+ $('events').replaceChildren()
+ for(const i of d.issues){
+  if(!(f==='All'||i.severity===f||f==='Low confidence'&&i.confidence==='low'||f==='Human review required'&&d.status==='HUMAN_REVIEW_REQUIRED'))continue
+  const label=i.start==null?'Clip':i.start.toFixed(3)+'–'+(i.end??i.start).toFixed(3)+' s'
+  const b=add('events','button',label+' · '+i.metric+' · '+i.severity+' · '+i.confidence+' confidence — '+i.action,()=>{if(i.start!=null)seek(i.start);$('time').textContent=label+' · '+JSON.stringify(i.measurement);$('caption').scrollIntoView()})
+  b.className=i.severity
+ }
+ if(!$('events').children.length)add('events','p','No matching issues')
+}
+$('filter').onchange=show;show()
+if(!d.display)add('reason','div','Display conversion unavailable. Preview uses decoded source values.')
+if(d.times.length){
+ $('frames').hidden=false
+ for(const t of d.times)add('times','button',t.toFixed(3)+' s',()=>seek(t))
+ if(d.native!=null)add('frames','a','Native decoded RGB at '+d.native.toFixed(3)+' s').href='native.png'
+ seek(d.times[0])
+}
+let target=d.name
+function restore(){
+ $('saved').textContent=''
+ try{$('saved').textContent=localStorage.getItem(location.pathname+target)||''}catch{}
+}
+if(d.panels){
+ $('art').hidden=false
+ d.looks.forEach((row,i)=>{
+  const select=()=>{
+   target=row.sha256;restore()
+   const images=[2,3+i].map(n=>{const img=new Image();img.src='looks/panel-'+n+'.png';return img})
+   overlay(...images)
+   $('caption').textContent='Source video above · Original look left / '+row.mode+' right at '+d.times[0].toFixed(3)+' s'
+   $('signature').textContent=row.path+' · '+row.status+'\n'+JSON.stringify(row.signature,null,2)
+  }
+  add('looks','button',row.mode+' · '+row.status,select)
+  if(!i)select()
+ })
+}
+restore()
+for(const vote of ['Approve','Reject'])add('choices','button',vote,()=>{
+ const record=JSON.stringify({clip:d.name,target,vote,time:new Date().toISOString()})
+ try{localStorage.setItem(location.pathname+target,record)}catch{}
+ $('saved').textContent=record
+})
+add('choices','button','Export decision',()=>{
+ if(!$('saved').textContent)return
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('saved').textContent],{type:'application/json'}))
+ a.download='preference.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+})
+</script></html>

@@ -38,3 +38,5 @@
 - Treat Phase 1 acceptance as scoped to technical screening. Keep human preferences and media local. Ask before major architecture changes, model installations or purchases.
 
 Keep closed-loop validation and final test samples separate from profiling. Never tune retries on final test results or treat LUT acceptance as export approval.
+
+For project quality review use quality_engine batch. Keep report folders, contact sheets, native stills and exported preferences local and outside Git. Leave all viewer approval decisions to the user.
