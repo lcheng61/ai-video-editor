@@ -43,7 +43,7 @@ Run from the project root after setup. Existing environments need `.venv/bin/pyt
 
 ### LUT metadata and color order
 
-- **Technical** converts the exact source profile to Rec.709. The included recognizers identify the locally supplied DJI Pocket 4 D-Log and Pocket 4P D-Log 2 Vivid files by digest, including renamed copies. Vivid is a combined look and the official reference for that D-Log 2 pairing. No DJI license file was supplied. Check DJI terms before redistribution.
+- **Technical** converts the exact source profile to Rec.709. Known DJI transforms are identified by file digest. For D-Log 2, the standard 65-point conversion takes precedence over Vivid. Vivid remains selectable as a combined look. No DJI license file was supplied. Check DJI terms before redistribution.
 - **Combined** converts and styles the original Log image. [Codebater/pocket4-luts](https://github.com/Codebater/pocket4-luts) v1.0 cubes are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit Codebater, link the source and license and identify your changes. These cubes require full-range Pocket 4P D-Log 2 / D-Gamut 2. Check source range tags. Each receives the original samples independently. Intensity mixes its Rec.709 output with the matching DJI output. Zero keeps the baseline. One uses the community result. No Log conversion is stacked.
 - **Creative** operates on Rec.709 after any camera conversion and preset. Strength mixes that result with the pre-look image. Select `--style rec709` for no preset corrections. OpenColorIO and FFmpeg use tetrahedral interpolation.
 - **Unknown** entries appear in the catalog but are excluded from the creative picker. For a known Rec.709-to-Rec.709 file named `soft.cube`, create `soft.cube.json` beside it. Use the actual source, version and license. Optionally include `sha256` to pin the file.
@@ -52,7 +52,15 @@ Run from the project root after setup. Existing environments need `.venv/bin/pyt
 {"role":"creative","input":"Rec.709","source":"My studio","version":"1.0","license":"Private"}
 ```
 
-For a verified DJI conversion of a different version, use `role` of `technical` or `combined`, `source` of `DJI`, `baseline` of `true`, exact camera `model` and exact `input` (`D-Log`, `D-Log M` or `D-Log 2`). Verify the source before marking a baseline. A checksum detects changes, not authenticity. The Pocket 4 D-Log file cannot serve as a Pocket 4P D-Log conversion. Without interactive preview a missing baseline fails just that clip.
+For a verified DJI conversion of a different version, use `role` of `technical` or `combined`, `source` of `DJI`, `baseline` of `true`, exact camera `model` and exact `input` (`D-Log`, `D-Log M` or `D-Log 2`). Verify the source before marking a baseline. A checksum detects changes, not authenticity. A shared camera mapping applies only to a verified identical file. Without interactive preview a missing baseline fails just that clip.
+
+## Verified Pocket 4P conversions
+
+FFprobe reads `com.dji.camera.CameraModel` and `com.dji.camera.ColorGammaSxS` from each original. A generic BT.709 transfer tag cannot override a declared D-Log recording. For PP-041 and D-Log, place [DJI’s Pocket 4P V1.0 33-point conversion](https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/HG224%20LUT/DJI%20OSMO%20Pocket%204P%20D-Log%20to%20Rec.709%20V1.0%20size33.cube) anywhere under `~/LUTs/`. This exact file has SHA-256 `ca8bc7d3bf382512ed9501137c8b88d1829ae9b22a84965d7d2e1339f615de72`. The [Pocket 4 reference](https://github.com/uberadamfor4-ui/dji-pocket4-lut-math-materials) and [pocket-rec709 resource](https://github.com/taliove/pocket-rec709) contain the same bytes. Renamed copies with this digest work automatically for both model tags.
+
+[DJI’s Pocket 4P download center](https://www.dji.com/sg/downloads/products/osmo-pocket-4p?set_region=SG) also lists a distinct D-Log V2.0 transform and separate D-Log 2 conversions. If both standard D-Log versions are present, select one explicitly with `--profile log --input-lut "/path/to/file.cube"`. No rule extends D-Log to D-Log M or D-Log 2.
+
+The [Codebater builder](https://github.com/Codebater/pocket4-luts/blob/main/src/build_luts.py) uses the [standard D-Log 2 reference](https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/HG224%20LUT/DJI%20OSMO%20Pocket%204P%20D-Log2%20to%20Rec.709%20V1.0%20size65.cube). The library listing includes the verified download URL and supported models for pinned DJI cubes. Following [Codebater’s validation method](https://github.com/Codebater/pocket4-luts/blob/main/src/validate.py), it reports grid extrema and the largest downward step along a 4,096-sample gray ramp in 10-bit code values. A dip over one code value merits review. The ramp alone cannot establish camera compatibility.
 
 ## Automatic profiles and local LUT library
 

@@ -8,7 +8,7 @@ import tempfile
 
 import cv2
 import numpy as np
-from catalog import describe_lut, discover, PACK
+from catalog import describe_lut, discover, PACK, validation
 from cube import lookup, read_cube
 from grade import make_cube
 from looks import mix
@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as tmp:
         cube = read_cube(test)
         assert cube.shape == (size, size, size, 3)
         assert np.allclose(lookup(x, cube), x)
+        assert validation(cube)["neutral_within_one_code"]
+        reversed_ramp = 1 - np.minimum(1, cube*10)
+        assert not validation(reversed_ramp)["neutral_within_one_code"]
     # Only the white vertex is nonzero. Tetrahedral weight = min(R,G,B).
     vertices = np.zeros((2, 2, 2, 3))
     vertices[1, 1, 1] = 1.

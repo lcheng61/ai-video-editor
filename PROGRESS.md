@@ -105,3 +105,9 @@ The local inventory contains 27 files with 26 unique hashes. The renamed D-Log c
 Interactive auto mode now plays an original excerpt when a declared Log conversion is missing. The viewer compares candidate stills, excludes other Log variants, restricts camera mismatches to preview and requires explicit confirmation before saving a compatible pairing. Skip removes temporary media and advances the batch. Advice-only and unattended runs keep their missing-conversion errors.
 
 The full suite passed. A self-closing native test played synthetic footage and a scripted review verified temporary previews for all three videos2 clips without registering a LUT. Disabled inherited drop-frame timecode on the 24 fps preview and verified the resulting six-second proxy.
+
+## Verified Pocket 4P D-Log V1.0 compatibility
+
+Corrected the prior Pocket 4-only classification. DJI’s Pocket 4P V1.0 standard 33-point file matches the local Pocket 4 reference byte for byte. The catalog recognizes this shared digest for both models and limits V2.0 to PP-041. D-Log M and D-Log 2 remain separate. Added the verified standard D-Log 2 reference to the local library and prefer it over Vivid. The catalog now reports neutral-ramp and range diagnostics. See the Technical Colorist guide for primary download links and validation references.
+
+The initial three-root scan found 76 cubes including 21 project grades. All 55 remaining instances matched Git blobs from the requested public repositories. Reviewed upstream source without executing or vendoring it. Verified advice and recommended preview generation on 0352, 0354 and 0356 with a scripted player for preview. All verify.sh checks passed. Local LUTs, audit data and footage stay outside Git.

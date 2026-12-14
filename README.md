@@ -64,7 +64,7 @@ After setup, run this from the checkout root. The grader creates a new timestamp
 .venv/bin/python3 .agents/skills/technical-colorist/scripts/grade.py "$HOME/workplace/videos2" --suffix _D --recommend
 ```
 
-Rec.709 clips need no conversion. For Log footage, [register the matching camera LUT once](.agents/skills/technical-colorist/README.md#automatic-profiles-and-local-lut-library). Auto mode selects the conversion per original. Review failures in `batch.json` for missing or conflicting profiles.
+Rec.709 clips need no conversion. DJI Pocket 4P D-Log V1.0 is recognized by [verified checksum](.agents/skills/technical-colorist/README.md#verified-pocket-4p-conversions), even when renamed. For unrecognized Log conversions, [register the matching camera LUT once](.agents/skills/technical-colorist/README.md#automatic-profiles-and-local-lut-library). Auto mode selects the conversion per original. Review failures in `batch.json` for missing or conflicting profiles.
 
 For an original with a missing camera LUT, add `--preview` to the grading command. [Compare candidate conversions](.agents/skills/technical-colorist/README.md#preview-when-a-conversion-is-missing), confirm a verified match or skip the clip. Advice-only runs never open a window.
 

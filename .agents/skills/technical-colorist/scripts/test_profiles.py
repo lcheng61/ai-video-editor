@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 
+from catalog import baseline, check_conversion, official
 from lut_library import register, resolve, LOGS
 
 script = Path(__file__).resolve().with_name("grade.py")
@@ -48,3 +49,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert first[0]["output"] != second[0]["output"]
     assert (Path(first[0]["output"])/"grade.cube").is_file()
     print("Automatic profiles, LUT isolation, checksum and timestamped outputs passed")
+
+# Pin the exact dual-model exception. No vendor assets are required in the test suite.
+shared = official("ca8bc7d3bf382512ed9501137c8b88d1829ae9b22a84965d7d2e1339f615de72")
+v2 = official("d029a958519a41f3fb98ce9ad11cc1f3fe9c7c8c48a91955136363bcc19847b9")
+vivid = official("32b9b49d52fde38f95cbc1d0a4f486fcbf176eb82d28481b25d4f9a0b006734e")
+standard = official("fa6537da3235c281da6e361806d3e9ee93f5532ad95471878c5d6c05157caa9c")
+inventory = dict(a=shared, alias=shared.copy(), b=vivid, c=standard)
+for camera in ("PP-041", "Osmo Pocket 4"):
+    check_conversion(shared, camera, "D-Log")
+    assert baseline(inventory, camera, "D-Log") == shared
+assert baseline(inventory, "PP-041", "D-Log 2") == standard
+assert baseline(inventory, "PP-041", "D-Log M") is None
+assert baseline(dict(a=v2), "Osmo Pocket 4", "D-Log") is None
+assert baseline(inventory, "Other", "D-Log") is None
+for profile in ("D-Log M", "D-Log 2"):
+    try:
+        check_conversion(shared, "PP-041", profile)
+        raise AssertionError("Wrong Log profile accepted")
+    except ValueError:
+        pass
+print("Verified DJI shared digest, model isolation and standard baseline selection passed")

@@ -6,7 +6,7 @@ import subprocess
 import cv2
 import numpy as np
 
-from catalog import checked, describe_lut
+from catalog import checked, describe_lut, model_matches
 from cube import lookup
 from looks import tile
 from lut_library import register, resolve
@@ -66,7 +66,7 @@ def review_missing(path, info, args, folder, ui):
             requested = []
         plan.update(options=list(choices), error=error,
                     eligible=[key for key, meta in choices.items()
-                              if model and meta["model"] in (None, model)],
+                              if model and (not meta["model"] or model_matches(meta, model))],
                     labels={key: meta["model"] or "camera unverified" for key, meta in choices.items()})
         ui.stdin.write(json.dumps(plan) + "\n")
         ui.stdin.flush()
