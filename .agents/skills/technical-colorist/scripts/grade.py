@@ -125,6 +125,7 @@ def review_grade(path, folder, report, start, args, styles, active=None):
         try:
             while True:
                 plan = dict(movie=str((folder/"comparison.mp4").resolve()), title=f"{path.name} · {start:.2f}s",
+                            camera=args.recording_mode or ("Rec.709" if args.profile == "rec709" else "Log"),
                             details=report["description"], styles=list(styles), style=args.style,
                             creative="" if args.lut else report["creative_lut"], wb=args.auto_wb, error=error,
                             options=list(args.options), comparisons=args.compare_lut, lut=args.lut, intensity=args.intensity,

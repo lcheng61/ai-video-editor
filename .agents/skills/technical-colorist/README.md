@@ -88,6 +88,12 @@ The [Codebater builder](https://github.com/Codebater/pocket4-luts/blob/main/src/
 
 4. Open `batch.json` under the printed `reports/color-<timestamp>` directory. Each successful entry lists the detected recording mode, camera model and selected input LUT. Check errors for missing conversions, conflicts, HDR or unknown profiles. Other clips continue. Explicit `--out` paths must be new.
 
+## Read and copy recommendations
+
+**Copy Recommendations** copies the full grade and advice panel as plain text, including offscreen lines and any displayed local LUT paths. For just a passage, select it and press **⌘C**. The panel reflects the last applied settings.
+
+**Library** lists optional looks compatible with the current clip. **None** keeps any required camera conversion active. For D-Log originals, D-Log 2 looks are excluded. Choose a built-in preset under **Look** or add a Rec.709 creative LUT with the metadata described above.
+
 ## Preview when a conversion is missing
 
 Run from the repository root with auto detection. `--advise` alone writes reports and never opens a window.

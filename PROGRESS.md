@@ -111,3 +111,7 @@ The full suite passed. A self-closing native test played synthetic footage and a
 Corrected the prior Pocket 4-only classification. DJI’s Pocket 4P V1.0 standard 33-point file matches the local Pocket 4 reference byte for byte. The catalog recognizes this shared digest for both models and limits V2.0 to PP-041. D-Log M and D-Log 2 remain separate. Added the verified standard D-Log 2 reference to the local library and prefer it over Vivid. The catalog now reports neutral-ramp and range diagnostics. See the Technical Colorist guide for primary download links and validation references.
 
 The initial three-root scan found 76 cubes including 21 project grades. All 55 remaining instances matched Git blobs from the requested public repositories. Reviewed upstream source without executing or vendoring it. Verified advice and recommended preview generation on 0352, 0354 and 0356 with a scripted player for preview. All verify.sh checks passed. Local LUTs, audit data and footage stay outside Git.
+
+## Copyable grading recommendations
+
+Added Copy Recommendations for the full applied grade and advice text, a standard Edit menu for selected text, and an explanation when no additional library LUT matches. A synthetic Mac test verified 3,500 characters including offscreen content on an isolated pasteboard.

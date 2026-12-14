@@ -38,7 +38,13 @@ struct Playback: NSViewRepresentable {
     func updateNSView(_ view: AVPlayerView, context: Context) {}
 }
 
+func copyRecommendations(_ details: String, to board: NSPasteboard = .general) -> Bool {
+    board.clearContents()
+    return board.setString(details, forType: .string)
+}
+
 struct Comparison: View {
+    @State var copyStatus = ""
     @State var plan = initial
     @State var busy = false
     @State var confirmation = ""
@@ -72,6 +78,7 @@ struct Comparison: View {
             DispatchQueue.main.async {
                 busy = false
                 plan = next
+                copyStatus = ""
                 if next.missing == true {
                     comparisons = next.comparisons
                     stripImage = next.strip.isEmpty ? nil : NSImage(contentsOfFile: next.strip)
@@ -172,6 +179,14 @@ struct Comparison: View {
             if let error = plan.error {
                 Text(error).foregroundColor(.red).lineLimit(2)
             }
+            HStack {
+                Text("Grade and recommendations").font(.headline)
+                Spacer()
+                Text(copyStatus).font(.caption)
+                Button("Copy Recommendations") {
+                    copyStatus = copyRecommendations(plan.details) ? "Copied" : "Copy failed"
+                }.help("Copy the entire panel, including text outside the visible area")
+            }
             ScrollView {
                 Text(plan.details).frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled).lineSpacing(3)
@@ -183,8 +198,13 @@ struct Comparison: View {
                 }.frame(maxWidth: 380).onChange(of: lut) { _, value in
                     if !value.isEmpty { creative = "" }
                 }
-                Text("Intensity \(Int((intensity * 100).rounded()))%")
-                Slider(value: $intensity, in: 0...1, step: 0.01).frame(width: 130)
+                if plan.options.isEmpty && creative.isEmpty {
+                    Text("No additional LUTs match \(plan.camera ?? "this clip"). Use Look for built-in presets.")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Text("Intensity \(Int((intensity * 100).rounded()))%")
+                    Slider(value: $intensity, in: 0...1, step: 0.01).frame(width: 130)
+                }
                 if !plan.options.isEmpty {
                     Menu("Compare (\(comparisons.count))") {
                         ForEach(plan.options, id: \.self) { key in
@@ -240,6 +260,19 @@ struct Comparison: View {
     }
 }
 
+// A standalone swiftc application has no default Edit menu for selected text.
+let menu = NSMenu()
+let appItem = NSMenuItem()
+menu.addItem(appItem)
+let appMenu = NSMenu()
+appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+appItem.submenu = appMenu
+let edit = NSMenu(title: "Edit")
+edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+let editItem = NSMenuItem()
+menu.addItem(editItem)
+editItem.submenu = edit
+app.mainMenu = menu
 app.setActivationPolicy(.regular)
 let screen = NSScreen.main!.visibleFrame
 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1360, screen.width * 0.96),
