@@ -19,7 +19,10 @@ from color_engine.registry import scan
 
 
 def options(argv):
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Run python -m quality_engine benchmark for the local AI probe.",
+    )
     p.add_argument(
         "action",
         choices=("batch", "validate", "compare", "validate-export", "validate-lut"),
@@ -27,7 +30,12 @@ def options(argv):
     p.add_argument("video", type=Path)
     p.add_argument("processed", type=Path, nargs="?")
     p.add_argument("--reference", type=Path)
-    p.add_argument("--mode", choices=("professional", "quick"), default="professional")
+    p.add_argument(
+        "--mode",
+        choices=("professional", "quick", "advanced_ai"),
+        default="professional",
+    )
+    p.add_argument("--ai-device", choices=("auto", "cpu"))
     p.add_argument("--samples", type=int)
     p.add_argument("--out", type=Path)
     p.add_argument("--spec", type=Path)
@@ -62,6 +70,8 @@ def options(argv):
     p.add_argument("--suffix", default="")
     p.add_argument("--extension", action="append")
     a = p.parse_args(argv)
+    if a.ai_device and a.mode != "advanced_ai":
+        p.error("--ai-device requires --mode advanced_ai")
     if a.action != "batch" and (
         a.grades or a.resume or a.recursive or a.prefix or a.suffix or a.extension
     ):
@@ -75,8 +85,10 @@ def options(argv):
             )
     elif a.original_lut or a.adaptive_lut:
         p.error("LUT inputs require validate-lut")
-    if a.same_grade and (a.action != "validate-export" or a.mode != "professional"):
-        p.error("--same-grade requires validate-export in professional mode")
+    if a.same_grade and (a.action != "validate-export" or a.mode == "quick"):
+        p.error(
+            "--same-grade requires validate-export in professional or advanced_ai mode"
+        )
     if (a.action == "compare") != bool(a.processed) or (
         a.action == "validate-export"
     ) != bool(a.reference):
@@ -185,10 +197,29 @@ def record(path, profile, cfg, a, items, signature=None):
                     native = dict(status="unavailable", reason=str(exc))
             else:
                 native = motion = dict(status="unavailable", reason="Decode errors")
+    samples = [] if a.mode == "advanced_ai" else None
     if audit["status"] == "fail":
         measurements = dict(status="unavailable", reason="Decode errors")
     else:
-        measurements = color.analyze(path, m, profile, a.library, items, cfg["samples"])
+        measurements = color.analyze(
+            path,
+            m,
+            profile,
+            a.library,
+            items,
+            cfg["samples"],
+            samples,
+            cfg.get("max_ai_samples", 12),
+        )
+    extra = {}
+    if samples is not None:
+        from .ai import assess
+
+        extra["aesthetics"] = assess(
+            samples if measurements["status"] == "measured" else [],
+            cfg["device"],
+            cfg["timeout_seconds"],
+        )
     return dict(
         path=str(path),
         metadata=m,
@@ -196,12 +227,16 @@ def record(path, profile, cfg, a, items, signature=None):
         color=measurements,
         spatial=native,
         temporal=motion,
+        **extra,
     )
 
 
 def validate(a, shared=None):
     start = time.perf_counter()
     cfg = json.loads((SKILL / "configs" / (a.mode + ".json")).read_text())
+    if a.mode == "advanced_ai":
+        cfg = {**json.loads((SKILL / "configs/professional.json").read_text()), **cfg}
+        cfg["device"] = a.ai_device or cfg["device"]
     if a.samples:
         cfg["samples"] = a.samples
     spec, allow = specification(a.spec)
@@ -369,6 +404,21 @@ def validate(a, shared=None):
             )
         },
     )
+    if a.mode == "advanced_ai":
+        from .ai import inventory
+
+        r["ai"] = inventory()
+        for name in ("candidate", "reference"):
+            if r.get(name):
+                r["ai"][name] = r[name].get(
+                    "aesthetics",
+                    {"status": "unavailable", "reason": "Source unreadable"},
+                )
+        if r["ai"]["candidate"]["status"] == "measured":
+            r["unavailable"].remove("aesthetic models")
+        r["limits"].append(
+            "Vision scores use sampled 8-bit display previews and never affect technical acceptance."
+        )
     report.write(folder, r)
     if a.review:
         from .viewer import build
@@ -391,7 +441,28 @@ def validate(a, shared=None):
 
 def main(argv=None):
     try:
-        a = options(argv)
+        args = sys.argv[1:] if argv is None else argv
+        if args and args[0] == "benchmark":
+            from .ai import benchmark
+            from color_engine.core import dump
+
+            parser = argparse.ArgumentParser(
+                description="Probe built-in Apple Vision locally with synthetic images"
+            )
+            parser.add_argument("--out", type=Path)
+            dest = parser.parse_args(args[1:]).out or Path(
+                "reports"
+            ) / datetime.now().strftime("ai-%Y%m%d-%H%M%S-%f")
+            dest.mkdir(parents=True, exist_ok=False)
+            info = benchmark()
+            dump(dest / "benchmark.json", info)
+            print(
+                json.dumps(
+                    {"report": str(dest), "runs": [x["status"] for x in info["runs"]]}
+                )
+            )
+            return 0
+        a = options(args)
         if a.action == "batch":
             from .batch import run
 

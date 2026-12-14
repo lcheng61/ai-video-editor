@@ -73,7 +73,7 @@ def patches(data):
     )
 
 
-def analyze(path, m, profile, library, items, n):
+def analyze(path, m, profile, library, items, n, samples=None, limit=12):
     args = SimpleNamespace(
         profile=profile, library=library, items=items, input_lut=None, log_mode=None
     )
@@ -92,9 +92,19 @@ def analyze(path, m, profile, library, items, n):
     rows = []
     # Seeking after the last PTS can yield no frame, particularly in short clips.
     last = max(0, duration - 1 / m["fps"]) if m.get("fps") else duration
-    for t in np.unique(np.minimum((np.arange(n) + 0.5) * duration / n, last)):
+    times = np.unique(np.minimum((np.arange(n) + 0.5) * duration / n, last))
+    selected = set(np.linspace(0, len(times) - 1, min(limit, len(times)), dtype=int))
+    for i, t in enumerate(times):
         try:
-            row = measure(convert(frame(path, float(t))))
+            rgb = convert(frame(path, float(t)))
+            row = measure(rgb)
+            if samples is not None and i in selected:
+                samples.append(
+                    (
+                        float(t),
+                        np.rint(np.clip(rgb[..., ::-1], 0, 1) * 255).astype(np.uint8),
+                    )
+                )
             rows.append(dict(seconds=float(t), **row))
         except ValueError as e:
             return dict(status="unavailable", reason=str(e), frames=rows)

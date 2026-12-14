@@ -149,3 +149,7 @@ Added opt-in closed-loop grading, independent technical gates, serialized signat
 ## Phase 6 · Project review
 
 Added offline review pages and resumable project validation with per-clip LUT mappings, issue navigation, sampled scopes, priority stills, comparison controls and local decisions. Existing dependencies suffice. All 48 validator tests and ./verify.sh passed. Three DJI clips took 14.348 s in Quick and 0.326 s on resume. See TEST_REPORT.md for scope. Next is Phase 7 optional model evaluation subject to licensing and approval for large installs.
+
+## Phase 7 · Built-in Apple Vision option
+
+Added advanced_ai mode, bounded preview reuse, sequential Swift inference, CPU fallback, a synthetic benchmark and advisory report and viewer output. No new installed dependencies. Full verification passed with 51 validator tests. DJI 0352 recorded 12 scores in 0.145 s of inference. See TEST_REPORT.md. External perceptual models remain deferred pending rights and installation approval. Phase 8 still requires representative calibration clips and independent human judgments.

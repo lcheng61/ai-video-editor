@@ -282,3 +282,32 @@ python3 -m quality_engine validate-lut source.MP4 --review \
 6. Select a verified candidate to compare its sampled still with the original look. Approve or reject records a personal preference. Use **Export decision** to save JSON because browser storage for local files varies. Preferences never change automated decisions or media. Keep reports private because they contain local paths and extracted images.
 
 The batch also writes batch_summary.csv and batch_summary.json. Exit code 1 indicates at least one rejected or failed item. The remaining clips still run. Exit code 2 indicates a command or configuration failure.
+
+## Optional local aesthetics on Mac
+
+Advanced AI runs the professional screen plus Apple Vision image aesthetics. Use macOS 15 or newer with Swift command line tools. No external weights or PyTorch installation are needed. Professional remains the default.
+
+1. Probe both CPU and automatic scheduling with three synthetic images.
+
+```bash
+source .venv/bin/activate
+python3 -m quality_engine benchmark
+```
+
+Inspect benchmark.json in the printed directory. The first run may take longer while Swift builds modules. A completed probe can report unavailable models. If local Vision services are blocked, run in Terminal with normal Mac access.
+
+2. Validate one clip or a directory. Choose fresh output folders.
+
+```bash
+python3 -m quality_engine validate "$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4" \
+  --mode advanced_ai --review --out reports/vision-single
+open reports/vision-single/review.html
+
+python3 -m quality_engine batch "$HOME/workplace/videos2" --suffix _D \
+  --mode advanced_ai --out reports/vision-batch
+open reports/vision-batch/batch_summary.html
+```
+
+3. Click a Vision sample to seek to its timestamp. Inspect ai_quality.json for individual values, utility flags, revision, elapsed time and limitations. Use `--ai-device cpu` to request CPU processing. Automatic scheduling tries CPU if the Vision request fails. A timeout or missing service leaves the model unavailable. Use a fresh folder to retry unavailable results because batch resume preserves completed technical reports.
+
+The [Apple score](https://developer.apple.com/documentation/vision/imageaestheticsscoresobservation/overallscore) ranges from −1 to 1. It responds to image content and presentation. It cannot establish technical improvement, camera accuracy or artistic intent. With validate-lut the model sees the technically converted source. Use compare on rendered videos for separate reference and candidate measurements. Model outputs have no effect on validation decisions, grading or ranking. DOVER, FAST-VQA, MUSIQ and other external models remain unavailable.

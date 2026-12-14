@@ -60,3 +60,11 @@ Run from the repository root with a fresh output path.
 Add --resume with the same output path after interruption. Read batch_summary.json for review order and errors. Open batch_summary.html locally for the offline viewer. Use --recursive, --prefix, --suffix and repeated --extension filters as needed. Use --grades with a per-clip mapping as described in README.md. Add --review to single validation commands to create review.html.
 
 Keep all stills, paths, playback and decisions local. Only the user records artistic preferences. Outliers and sampled scopes guide inspection. Browser playback can drift or lack codec support. Use a new report directory if cached results are damaged. Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ProjectReview`.
+
+## Advanced AI (optional)
+
+Run `.venv/bin/python3 -m quality_engine benchmark` to probe Vision on synthetic stills. For local inference use `.venv/bin/python3 -m quality_engine validate clip.mp4 --mode advanced_ai --review`. Batch and comparison commands also accept this mode. Requires macOS 15 or later with Swift and access to Vision. No model download or cloud API. Add --ai-device cpu for a CPU request.
+
+Inspect ai_quality.json and review.html. Report only compact scores, model revision, compute policy and limitations. Aesthetics apply to the sampled source or rendered file. A virtual LUT candidate receives no aesthetic score. Never use preference scores to approve, reject, rank or tune a grade. If unavailable, keep professional results, inspect diagnostics and retry in a fresh output directory with local Vision access. No large installations without user approval.
+
+Run `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k OptionalVision`.

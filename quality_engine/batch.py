@@ -146,11 +146,21 @@ def run(a, validate, tools):
         root.mkdir(parents=True, exist_ok=False)
         marker.write_text("1")
     library = scan([a.library]) if a.profile == "auto" else ({}, {})
+    ai_config = None
+    if a.mode == "advanced_ai":
+        from .ai import environment
+
+        ai_config = [
+            environment(),
+            a.ai_device,
+            sha(SKILL / "configs/professional.json"),
+        ]
     settings = json.dumps(
         [
             tools,
             library,
             sha(Path(__file__).with_name("review.html")),
+            ai_config,
             a.profile,
             a.samples,
             a.mode,

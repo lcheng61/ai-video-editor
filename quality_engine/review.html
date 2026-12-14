@@ -20,6 +20,7 @@ img,canvas{max-width:100%}canvas{width:100%;cursor:crosshair}pre{overflow:auto;m
 <section id=frames hidden><h2>Priority frames</h2><img src="contact.jpg" alt="Contact sheet"><div id=times></div>
 <div id=scopes hidden><p>Waveform and RGB parade above · Cb/Cr vectorscope and luma histogram below</p><img id=scope alt="Sampled scopes"></div></section>
 <section id=art hidden><h2>Artistic signature</h2><a href="looks/review.html">All looks on one frame</a><div id=looks></div><pre id=signature></pre></section>
+<section id=vision hidden><h2>Apple Vision · sampled image preference</h2><small>Advisory only · Raw range −1 to 1 · Click a sample to seek</small></section>
 <section><h2>Personal decision</h2><small>Saved in this browser when available. Export a local copy for a durable record. Automated results stay unchanged.</small><div id=choices></div><p id=saved></p></section>
 <script>
 const d=/*REPORT*/, $=id=>document.getElementById(id)
@@ -88,6 +89,13 @@ if(d.times.length){
  for(const t of d.times)add('times','button',t.toFixed(3)+' s',()=>seek(t))
  if(d.native!=null)add('frames','a','Native decoded RGB at '+d.native.toFixed(3)+' s').href='native.png'
  seek(d.times[0])
+}
+if(d.ai){
+ $('vision').hidden=false
+ if(d.ai.status==='measured'){
+  add('vision','p','Median '+d.ai.median.toFixed(3)+' · '+d.ai.compute_policy+' · revision '+d.ai.revision)
+  for(const row of d.ai.frames)add('vision','button',row.seconds.toFixed(2)+' s · '+row.score.toFixed(3)+(row.utility?' · utility':''),()=>seek(row.seconds))
+ }else add('vision','p','Unavailable · '+d.ai.reason)
 }
 let target=d.name
 function restore(){

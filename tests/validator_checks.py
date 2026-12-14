@@ -1203,5 +1203,117 @@ class ProjectReview(unittest.TestCase):
             self.assertNotIn("/*REPORT*/", html)
 
 
+class OptionalVision(unittest.TestCase):
+    def test_unavailable(self):
+        from unittest.mock import patch
+        from quality_engine import ai
+
+        with patch.object(
+            ai, "environment", return_value=dict(system="Linux", macos="", swiftc=None)
+        ):
+            report = ai.benchmark()
+            self.assertEqual(report["models"]["MUSIQ"]["status"], "unavailable")
+            for run in report["runs"]:
+                self.assertEqual(run["status"], "unavailable")
+                self.assertNotIn("median", run)
+        self.assertEqual(ai.assess([], "auto", 1)["status"], "unavailable")
+
+    def test_failed_inference(self):
+        from unittest.mock import patch
+        from quality_engine import ai
+
+        samples = [(1.0, np.zeros((24, 24, 3), np.uint8))]
+        with (
+            patch.object(ai, "helper", return_value=(None, Path("local"))) as helper,
+            patch.object(ai.subprocess, "run") as run,
+        ):
+            helper.cache_info.return_value.currsize = 1
+            run.side_effect = [
+                subprocess.CalledProcessError(1, "probe"),
+                subprocess.CompletedProcess(
+                    [], 0, '{"score":0.0,"revision":1,"utility":false}'
+                ),
+            ]
+            r = ai.assess(samples, "auto", 1)
+            self.assertEqual(r["compute_policy"], "cpu")
+            self.assertEqual(r["median"], 0.0)
+            self.assertEqual(r["frames"][0]["seconds"], 1.0)
+            self.assertFalse(Path(run.call_args.args[0][-1]).exists())
+            for value in ("", "malformed", '{"score":2,"revision":1,"utility":false}'):
+                run.side_effect = [subprocess.CompletedProcess([], 0, value)]
+                self.assertEqual(ai.assess(samples, "cpu", 1)["status"], "unavailable")
+            run.side_effect = subprocess.TimeoutExpired("probe", 1)
+            self.assertIn("timed out", ai.assess(samples, "auto", 1)["reason"])
+
+    def test_score_is_advisory(self):
+        from unittest.mock import patch
+        from quality_engine.__main__ import main
+        from quality_engine import ai
+        import contextlib, io
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=s=160x90:r=20:d=1",
+                    path,
+                ],
+                check=True,
+            )
+            spec = Path(tmp) / "spec.json"
+            spec.write_text('{"expected":{"width":1920}}')
+            for mode in ("professional", "advanced_ai"):
+                folder = Path(tmp) / mode
+                with (
+                    patch.object(
+                        ai,
+                        "assess",
+                        return_value={
+                            "status": "measured",
+                            "median": 1.0,
+                            "compute_policy": "cpu",
+                            "revision": 1,
+                            "frames": [],
+                        },
+                    ) as assess,
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    status = main(
+                        [
+                            "validate",
+                            str(path),
+                            "--mode",
+                            mode,
+                            "--samples",
+                            "14",
+                            "--review",
+                            "--profile",
+                            "rec709",
+                            "--out",
+                            str(folder),
+                            "--spec",
+                            str(spec),
+                        ]
+                    )
+                self.assertEqual(status, 1)
+                result = json.loads((folder / "quality_report.json").read_text())
+                self.assertEqual(result["decision"]["status"], "REJECT")
+                self.assertTrue(result["settings"]["full_decode"])
+                if mode == "professional":
+                    assess.assert_not_called()
+                    baseline = result["issues"]
+                else:
+                    self.assertEqual(result["issues"], baseline)
+                    self.assertEqual(len(assess.call_args.args[0]), 12)
+                    self.assertTrue((folder / "ai_quality.json").exists())
+                    self.assertIn('"median": 1.0', (folder / "review.html").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

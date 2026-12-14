@@ -40,3 +40,5 @@
 Keep closed-loop validation and final test samples separate from profiling. Never tune retries on final test results or treat LUT acceptance as export approval.
 
 For project quality review use quality_engine batch. Keep report folders, contact sheets, native stills and exported preferences local and outside Git. Leave all viewer approval decisions to the user.
+
+Use advanced_ai only on request. Keep Apple Vision observations separate from validation decisions and optimizer feedback. Never install external models or download weights as part of validation.

@@ -1,0 +1,7 @@
+{
+  "extends": "professional",
+  "model": "apple-vision-aesthetics",
+  "device": "auto",
+  "timeout_seconds": 90,
+  "max_ai_samples": 12
+}

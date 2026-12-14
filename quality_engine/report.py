@@ -182,6 +182,23 @@ def write(folder, r):
                     "",
                 ]
             )
+    if "ai" in r:
+        dump(folder / "ai_quality.json", r["ai"])
+        lines += [
+            "## Optional Apple Vision aesthetics",
+            "Advisory only. Raw range −1 to 1. No effect on validation.",
+        ]
+        for name in ("candidate", "reference"):
+            if name in r["ai"]:
+                row = r["ai"][name]
+                lines.append(
+                    f"{name} · "
+                    + (
+                        f"median {row['median']:.4f} · {row['compute_policy']} · {len(row['frames'])} samples"
+                        if row["status"] == "measured"
+                        else "unavailable · " + row["reason"]
+                    )
+                )
     scores = r["encoding"]
     lines += [
         "## Encoding quality",

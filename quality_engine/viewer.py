@@ -150,6 +150,7 @@ def build(folder, r, items):
         "notes": [],
         "looks": [],
         "display": color["status"] == "measured",
+        "ai": r.get("ai",{}).get("candidate"),
     }
     try:
         assets(folder, rec, items, issues, data)
