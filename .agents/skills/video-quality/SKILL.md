@@ -23,3 +23,5 @@ The score is a weighted technical screening estimate. Do not use it to judge art
 ## DJI companions
 
 A verified same-stem LRF is preferred for quick screening. Read analyzed for dimensions, frame rate and pairing status. Confirm findings with `--original` and a new output directory. Proxy cadence, compression and scaling can change results. Use native-resolution playback to check focus and grain. Only numeric summaries and fingerprints are cached.
+
+Use [Video Quality Validator](../video-quality-validator/SKILL.md) for independent original-file decode checks, delivery specifications and comparisons against a master.

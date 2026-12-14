@@ -1,0 +1,17 @@
+---
+name: video-quality-validator
+description: Independently audit a local video or compare it to a master or delivery specification. Use for decode integrity, timing, audio layout, bit depth, color statistics and suspected export changes.
+---
+
+# Video quality validator
+
+From the repository root after ./setup.sh use Python, FFmpeg and FFprobe with the shared ai-video-editor, video-inspector, video-quality, technical-colorist and color_engine modules. No model is required. Inputs are local MOV, MP4, M4V or MKV files.
+
+```sh
+.venv/bin/python3 .agents/skills/video-quality-validator/scripts/run.py validate "$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4"
+.venv/bin/python3 -m quality_engine validate-export /local/final.mp4 --reference /local/master.mov
+```
+
+Inspect quality_report.json, quality_report.md, frame_metrics.csv, issues.json and validation_decision.json in the printed output directory. For workflow and limitations see [validation policy](references/validation-policy.md) and [metrics](references/metrics.md). Report only compact numbers and decisions. No approval needed to read a selected video or write a fresh local report. Never modify footage or send frames or audio elsewhere. Do not approve a creative grade from this screen.
+
+If sampling is unavailable, check recording metadata and the exact camera conversion. Use --profile rec709 only for independently confirmed display material. Treat decode failures separately from missing tools or unsupported inputs. Retry in a fresh folder. Run the synthetic regression test with `.venv/bin/python3 .agents/skills/video-quality-validator/scripts/test_validator.py`.

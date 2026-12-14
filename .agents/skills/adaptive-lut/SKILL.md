@@ -22,3 +22,5 @@ the reported path, permissions and exact recording mode before retrying in
 a new output folder. Never force a conflicting transform or stack Log conversions.
 
 Run `.venv/bin/python3 .agents/skills/adaptive-lut/scripts/test_adaptive_lut.py` for an isolated synthetic test.
+
+For an independent technical screen of a local rendered file use [Video Quality Validator](../video-quality-validator/SKILL.md). Phase 1 cannot approve an adaptation or infer artistic preservation.

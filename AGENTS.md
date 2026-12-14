@@ -31,3 +31,8 @@
 - Keep reusable commands in scripts/. Document any sibling skills required and add their shared Python dependencies to requirements.txt.
 - Add a standalone scripts/test_*.py for automated checks using temporary local synthetic media. verify.sh discovers these tests. Keep interactive review out of automated tests.
 - Update the README skill list and PROGRESS.md. Run ./verify.sh and inspect staged filenames before committing. Keep real media and local reports out of Git.
+
+## Independent quality validation
+- Use video-quality-validator for delivery requirements and original-file integrity. Run the standalone synthetic validator checks and ./verify.sh after validator changes.
+- Keep validation decisions separate from the grading optimizer. Never treat an intentionally different grade as a reference for compression scoring. Record missing evidence as unavailable.
+- Treat Phase 1 acceptance as scoped to technical screening. Keep human preferences and media local. Ask before major architecture changes, model installations or purchases.

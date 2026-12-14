@@ -9,6 +9,7 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 | Task | Guide | Result |
 | --- | --- | --- |
 | Check camera metadata, color profile and LRF pairing | [Video Inspector](.agents/skills/video-inspector/README.md) | Per-clip JSON and a batch manifest |
+| Check delivery specifications, decoded timestamps, audio and color | [Video Quality Validator](.agents/skills/video-quality-validator/SKILL.md) | Independent technical screen and issue timestamps |
 | Find exposure, focus, noise, motion or color problems | [Video Quality](.agents/skills/video-quality/README.md) | Seven technical scores, framing cues and review times |
 | Locate cuts and measure each scene in one recording | [AI Video Editor](.agents/skills/ai-video-editor/README.md) | Scene boundaries and measurements in JSON |
 | Review or automate cuts at the start and end | [Smart Trim](.agents/skills/smart-trim/README.md) | A separate `_trimmed` copy at source resolution |
@@ -162,3 +163,25 @@ Keep footage, audio, frames, reports and previews local. Share only compact meas
 ## Extend the project
 
 Keep the five skill folders together because they share scripts. Follow [AGENTS.md](AGENTS.md) when adding a sibling skill under `.agents/skills/`. Include a user-facing README, agent instructions in SKILL.md and standalone synthetic tests under `scripts/test_*.py`. Add the skill to the table, update [PROGRESS.md](PROGRESS.md) and run `./verify.sh`.
+
+## Validate a video or export locally
+
+1. Run ./setup.sh once. From the repository root activate the environment.
+2. Run a quick screen, then a full decode if needed. Each command prints a new report location.
+3. Read quality_report.md and issues.json. Check the detailed measurements in quality_report.json. Declare expected delivery changes in [the validation policy format](.agents/skills/video-quality-validator/references/validation-policy.md).
+
+```sh
+source .venv/bin/activate
+clip="$HOME/workplace/videos2/DJI_20261113141601_0352_D.MP4"
+python3 -m quality_engine validate "$clip" --mode quick
+python3 -m quality_engine validate "$clip" --checksum
+```
+
+For exported files use your own paths. Declare Rec.709 only when independently confirmed.
+
+```sh
+python3 -m quality_engine compare original.mov graded.mov --candidate-profile rec709
+python3 -m quality_engine validate-export final.mp4 --reference graded_master.mov --profile rec709 --candidate-profile rec709
+```
+
+Professional is the default Phase 1 mode. It decodes streams for timing and samples color. Comparisons describe changes and screen technical requirements. They cannot yet certify equal editing, compression quality or artistic preservation. See the [audit](ARCHITECTURE.md), [test results](TEST_REPORT.md) and [roadmap](IMPLEMENTATION_PLAN.md).

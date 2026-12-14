@@ -1,0 +1,275 @@
+"""Local, independent technical and color quality screen."""
+
+import argparse
+from datetime import datetime
+from importlib.metadata import version
+import json
+from pathlib import Path
+import math
+import re
+import resource
+import subprocess
+import sys
+import time
+
+from . import SKILL, VERSION
+from . import integrity, color, report
+from color_engine.registry import scan
+
+
+def options(argv):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=("validate", "compare", "validate-export"))
+    p.add_argument("video", type=Path)
+    p.add_argument("processed", type=Path, nargs="?")
+    p.add_argument("--reference", type=Path)
+    p.add_argument("--mode", choices=("professional", "quick"), default="professional")
+    p.add_argument("--samples", type=int)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--spec", type=Path)
+    p.add_argument("--patches", type=Path)
+    p.add_argument("--library", type=Path, default=Path.home() / "LUTs")
+    p.add_argument("--checksum", action="store_true")
+    for name in ("--profile", "--candidate-profile"):
+        p.add_argument(name, choices=("auto", "rec709"), default="auto")
+    a = p.parse_args(argv)
+    if (a.action == "compare") != bool(a.processed) or (
+        a.action == "validate-export"
+    ) != bool(a.reference):
+        p.error(
+            "Use validate VIDEO, compare ORIGINAL PROCESSED or validate-export VIDEO --reference MASTER"
+        )
+    if a.samples is not None and not 1 <= a.samples <= 100:
+        p.error("Use 1–100 samples")
+    if a.processed:
+        a.reference, a.video = a.video, a.processed
+    for path in (a.video, a.reference):
+        if path and (
+            not path.is_file()
+            or path.suffix.lower() not in {".mov", ".mp4", ".m4v", ".mkv"}
+        ):
+            p.error("Supply local MOV, MP4, M4V or MKV files")
+    return a
+
+
+def specification(path):
+    data = json.loads(path.read_text()) if path else {}
+    if not isinstance(data, dict) or set(data) - {"expected", "allow"}:
+        raise ValueError("Use expected and allow fields")
+    spec, allow = data.get("expected", {}), data.get("allow", [])
+    if (
+        not isinstance(spec, dict)
+        or not isinstance(allow, list)
+        or set(spec).union(allow) - set(integrity.FIELDS)
+        or set(spec).intersection(allow)
+    ):
+        raise ValueError("Invalid, unknown or conflicting specification fields")
+    for key, value in spec.items():
+        if key in {"fps", "duration"}:
+            valid = type(value) in (int, float) and math.isfinite(value) and value > 0
+        elif key in {
+            "bit_rate",
+            "rotation",
+            "bit_depth",
+            "width",
+            "height",
+            "frame_count",
+            "audio_count",
+        }:
+            valid = type(value) is int and (key == "rotation" or value >= 0)
+        elif key in {"sample_rates", "channels", "layouts"}:
+            valid = isinstance(value, list) and all(
+                type(x) is (str if key == "layouts" else int) for x in value
+            )
+        elif key == "sha256":
+            valid = isinstance(value, str) and re.fullmatch("[a-fA-F0-9]{64}", value)
+            if valid:
+                spec[key] = value.lower()
+        else:
+            valid = isinstance(value, str) and bool(value)
+        if not valid:
+            raise ValueError(f"Invalid expected {key}")
+    return spec, allow
+
+
+def versions():
+    tools = {
+        t: subprocess.check_output([t, "-version"], text=True).splitlines()[0]
+        for t in ("ffmpeg", "ffprobe")
+    }
+    return dict(
+        tools,
+        engine=VERSION,
+        **{
+            t: version(t)
+            for t in ("numpy", "opencv-python", "colour-science", "opencolorio")
+        },
+    )
+
+
+def record(path, profile, cfg, a, items):
+    path = path.resolve()
+    try:
+        m = integrity.inspect(path, a.checksum)
+    except (ValueError, subprocess.CalledProcessError, StopIteration) as e:
+        return dict(
+            path=str(path),
+            metadata={},
+            decode=dict(status="fail", diagnostic=str(e) or "Missing video stream"),
+            color=dict(status="unavailable", reason="Unreadable video"),
+        )
+    audit = (
+        integrity.decode(path, m)
+        if cfg["full_decode"]
+        else dict(status="unavailable", reason="Quick mode")
+    )
+    if audit["status"] == "fail":
+        measurements = dict(status="unavailable", reason="Decode errors")
+    else:
+        measurements = color.analyze(path, m, profile, a.library, items, cfg["samples"])
+    return dict(path=str(path), metadata=m, decode=audit, color=measurements)
+
+
+def validate(a):
+    start = time.perf_counter()
+    cfg = json.loads((SKILL / "configs" / (a.mode + ".json")).read_text())
+    if a.samples:
+        cfg["samples"] = a.samples
+    spec, allow = specification(a.spec)
+    a.checksum |= "sha256" in spec
+    patches = color.patches(json.loads(a.patches.read_text())) if a.patches else None
+    folder = a.out or Path("reports") / datetime.now().strftime(
+        "validation-%Y%m%d-%H%M%S-%f"
+    )
+    folder.mkdir(parents=True, exist_ok=False)
+    tools = versions()
+    items, errors = (
+        scan([a.library])
+        if a.profile == "auto" or (a.reference and a.candidate_profile == "auto")
+        else ({}, {})
+    )
+    base = record(a.reference, a.profile, cfg, a, items) if a.reference else None
+    current = record(a.video, a.candidate_profile if base else a.profile, cfg, a, items)
+    checks = integrity.compare(
+        base["metadata"] if base else {}, current["metadata"], spec, allow
+    )
+    r = dict(
+        mode=a.mode,
+        scenario=a.action,
+        settings=cfg,
+        versions=tools,
+        library_errors=len(errors),
+        units=dict(
+            duration="s",
+            fps="frames/s",
+            bit_rate="bits/s",
+            sample_rates="Hz",
+            rotation="degrees",
+            width="pixels",
+            height="pixels",
+            bit_depth="bits/component",
+            color="normalized display code or fraction",
+            histograms="pixel counts",
+            hue="64 bins over 360 degrees",
+        ),
+        unavailable=[
+            "content alignment",
+            "PSNR",
+            "SSIM",
+            "MS-SSIM",
+            "CAMBI",
+            "VMAF",
+            "artistic preservation",
+            "skin identification",
+            "aesthetic models",
+        ],
+        reference=base,
+        candidate=current,
+        checks=checks,
+        expected=spec,
+        allow=allow,
+        patches=patches,
+        sampling="Uniform bin midpoints, original video scaled to fit 480x480, RGB48",
+        color_changes={},
+        limits=[
+            "Phase 1 technical and sampled color screen only. No grade approval, perceptual similarity or scene accuracy.",
+            "Endpoint alignment cannot establish lip sync. Cadence cannot establish content duplication.",
+            "Decoder RGB is bounded. Gamut flags only cover resulting display samples.",
+            "No native spatial artifact, aesthetic or artistic preservation verdict.",
+        ],
+    )
+    if base and base["color"]["status"] == current["color"]["status"] == "measured":
+        for k, b in base["color"]["summary"].items():
+            v = current["color"]["summary"].get(k)
+            if v is not None:
+                r["color_changes"][k] = dict(
+                    baseline=b, candidate=v, difference=v - b, status="descriptive"
+                )
+    issues = report.evaluate(r)
+    status = "ACCEPT"
+    reason = "Measured technical scope passed."
+    if any(i["severity"] == "critical" for i in issues):
+        status, reason = (
+            "REJECT",
+            "Failed decode or unexpected technical requirement. Inspect critical issues.",
+        )
+    elif (
+        base
+        or not cfg["full_decode"]
+        or current["color"]["status"] != "measured"
+        or current["color"].get("confidence") == "low"
+        or any(i["severity"] == "warning" for i in issues)
+    ):
+        status, reason = (
+            "HUMAN_REVIEW_REQUIRED",
+            "Incomplete evidence, comparison or timing concern. Review scope and issues.",
+        )
+    elif issues:
+        status, reason = (
+            "ACCEPT_WITH_WARNINGS",
+            "No hard technical failure. Inspect flagged lighting samples.",
+        )
+    r.update(
+        issues=issues,
+        decision=dict(status=status, reason=reason, scope="Phase 1 only"),
+        runtime_seconds=time.perf_counter() - start,
+        peak_rss_bytes={
+            key: resource.getrusage(kind).ru_maxrss
+            * (1 if sys.platform == "darwin" else 1024)
+            for key, kind in (
+                ("python", resource.RUSAGE_SELF),
+                ("largest_child", resource.RUSAGE_CHILDREN),
+            )
+        },
+    )
+    report.write(folder, r)
+    print(
+        json.dumps(
+            dict(
+                report=str(folder),
+                decision=status,
+                issues=len(issues),
+                seconds=round(r["runtime_seconds"], 3),
+            )
+        )
+    )
+    return int(status == "REJECT")
+
+
+def main(argv=None):
+    try:
+        return validate(options(argv))
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.SubprocessError,
+        RuntimeError,
+    ) as e:
+        print(f"Validation error: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
