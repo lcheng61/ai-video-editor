@@ -89,3 +89,13 @@ Use the sibling adaptive-lut study command with disjoint calibration and evaluat
 ```
 
 Open calibration.html locally. Only the reviewer chooses options. See README.md for freezing votes and scoring evaluation. Keep study.json, metrics.json and the mode mapping hidden from the reviewer until voting ends. Never represent missing votes as agreement. Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k BlindStudy`.
+
+## Paired cinematic assessment
+
+For an explicitly confirmed same edit use the [cinematic workflow](../../../docs/cinematic-models.md). Example for two verified Rec.709 inputs
+
+```sh
+.venv/bin/python3 -m quality_engine.cinematic original.mov graded.mov --same-edit --profile rec709 --candidate-profile rec709 --out reports/motion-01
+```
+
+Read cinematic.json for decoded windows and temporal evidence. Optional local judges require separate checkpoints. Missing evidence stays unavailable. Never use model preference to grant approval. Run `PYTHONPATH=. .venv/bin/python3 tests/validator_checks.py CinematicTests` for the synthetic checks.

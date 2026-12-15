@@ -29,3 +29,7 @@ Follow [the benchmark protocol](docs/CINEMATIC_BENCHMARK.md). Each stage preserv
 | 13 | Optional local Qwen visual critique | Blind A/B reversal, schema validation and abstention under disagreement |
 | 14 | Evaluator comparison and optional fusion | Locked session-disjoint labels, uncertainty and a paired advantage over the strongest baseline before fusion |
 | 15 | Regression and feedback pipeline | No final-test reuse, bounded retries and no unsafe approvals in the defined controls |
+
+## Phase 11–13 implementation status
+
+The [paired comparison command](docs/cinematic-models.md) now records decoded partitions, motion and appearance observations. Phase 11 has passed synthetic and two real-file identity checks. Cross-run optimizer partition provenance and semantic depth remain open. Phases 12 and 13 have isolated adapters and contract tests. Both still need approved trained weights, upstream equivalence checks, measurements on the target Mac and held-out preference tests. Keep the outputs advisory.

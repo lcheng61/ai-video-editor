@@ -154,3 +154,11 @@ The local study directory is excluded from Git. New checkouts can run the synthe
 The selector abstained for the smallest bright offset and every tint offset. The existing gain rule rewards exposure or recovered tonal detail. Neutral tint recovery alone earns no direct credit. Both stronger inverse tints exceeded the chroma-change limit. No grading thresholds were changed. All three blur trials missed the target, including one unavailable sharpness estimate. Other misses were the weakest flicker, hold, noise and saturation, plus the first two shadow levels. Several cases fall below current advisory thresholds. This challenge set is diagnostic and does not estimate production accuracy. The study still confounds camera profile and split.
 
 Full verification passed with the macOS 26.5 SDK, including 64 validator tests in 34.404 seconds. Both new modules passed Ruff checks.
+
+## Cinematic windows and optional judges
+
+- Phase 11 used a generated 96-frame pair with a cut injected in only one input. The middle window became unavailable, the final window remained measurable and existing output was protected. Short clips, duplicate times and timeline mismatch were rejected.
+- Local identity controls compared each clip with itself. Rec.709 DJI 0501 (3840×2160, 348 frames) completed in 30.95 seconds. D-Log DJI 0356 (3840×2160, 259 frames) completed in 38.51 seconds after correcting the catalog lookup. All three windows per clip had zero reported deltas. These runs measure repeatability, not accuracy against an independent color reference.
+- Phase 12 tested strict loading and CPU inference with generated CLIP-shaped tensors and seven synthetic scoring heads in the existing isolated environment. Two identical inputs produced identical finite results. The optional test uses no trained weights.
+- Phase 13 tested sheet ordering and rubric handling with mocked MLX responses. Invalid answers and order-dependent preferences were checked. No trained Qwen responses were collected.
+- Full verification with the macOS 26.5 SDK passed, including 68 validator tests in 37.522 seconds. Ruff passed on the new modules and optional worker test. See [commands and limitations](docs/cinematic-models.md). No trained-model quality or performance conclusion is available.

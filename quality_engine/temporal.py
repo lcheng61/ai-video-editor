@@ -40,7 +40,7 @@ def scan(path, clock, cfg, signatures=None):
                 raise
 
 
-def frames(path, clock, hardware):
+def frames(path, clock, hardware, width=WIDTH, height=HEIGHT):
     args = command("ffmpeg", path, hardware)
     args[-2:-2] = ["-noautorotate"]
     args += [
@@ -48,7 +48,7 @@ def frames(path, clock, hardware):
         "-map",
         "0:V:0",
         "-vf",
-        f"scale={WIDTH}:{HEIGHT}:flags=area",
+        f"scale={width}:{height}:flags=area",
         "-fps_mode",
         "passthrough",
         "-pix_fmt",
@@ -57,7 +57,7 @@ def frames(path, clock, hardware):
         "rawvideo",
         "pipe:1",
     ]
-    size = WIDTH * HEIGHT * 6
+    size = width * height * 6
     clock.seek(0)
     with (
         tempfile.TemporaryFile() as err,
@@ -71,7 +71,7 @@ def frames(path, clock, hardware):
                 yield (
                     float(stamp),
                     np.frombuffer(packet, dtype="<u2")
-                    .reshape(HEIGHT, WIDTH, 3)
+                    .reshape(height, width, 3)
                     .astype(np.float32)
                     / 257,
                 )

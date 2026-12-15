@@ -181,3 +181,7 @@ Mapped the cinematic intelligence proposal to a local unattended benchmark in do
 ## Phases 9 and 10 · Automated grading benchmark
 
 Documented the Phase 9–15 roadmap and implemented the study scorer and synthetic challenge runner. Replayed eight saved DJI study records without touching footage or votes. Verified fresh and resumed outputs and synthetic-only execution. The selector chose five of nine supplied inverse corrections and abstained on four. The optimizer reduced error in seven. Detectors matched 24 of 33 injected cues, with no temporal alarms on ten controls. See TEST_REPORT.md for the tint and blur limitations. No new dependencies or models. Full verification with SDK 26.5 passed including 64 validator tests.
+
+## Phase 11 motion and Phase 12–13 adapters
+
+Added matched-edit cinematic comparisons, timestamp partitions, cut-aware measurements, and sequential local VADB and Qwen workers. Fixed a missing verified-LUT catalog lookup found by the D-Log identity run. Two 4K identity checks, a generated VADB tensor test, mocked Qwen tests and full verification passed. Trained models remain pending installation approval. No user media or model weights are tracked.

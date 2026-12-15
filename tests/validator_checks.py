@@ -1611,6 +1611,132 @@ class BlindStudy(unittest.TestCase):
             self.assertTrue((dest / "agreement.json").exists())
 
 
+class CinematicTests(unittest.TestCase):
+    def test_partitions(self):
+        from quality_engine.cinematic import align, plan
+
+        windows = plan(95, 24)
+        self.assertEqual(len(set().union(*windows.values())), 72)
+        with self.assertRaises(ValueError):
+            plan(35, 12)
+        for bad in ([0, 0, 2], [0, 2, 3], [0, 1], [0, 1, np.nan]):
+            with self.assertRaises(ValueError):
+                align([0, 1, 2], bad)
+
+    def test_critique(self):
+        from quality_engine.judges import validate, HEADS
+
+        raw = dict(
+            forward=dict(choice="first", reason="Natural"),
+            reverse=dict(choice="second", reason="Soft"),
+        )
+        self.assertEqual(validate("qwen", raw)["choice"], "original")
+        raw["reverse"]["choice"] = "first"
+        self.assertEqual(validate("qwen", raw)["choice"], "abstain")
+        raw["forward"]["reason"] = ""
+        with self.assertRaises(ValueError):
+            validate("qwen", raw)
+        heads = dict.fromkeys(HEADS, 1.25)
+        data = dict(original=heads, candidate=dict(heads, tone=2))
+        self.assertEqual(validate("vadb", data)["delta"]["tone"], 0.75)
+        heads["color"] = np.nan
+        with self.assertRaises(ValueError):
+            validate("vadb", data)
+
+    def test_qwen_sheets(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from quality_engine.judge_worker import qwen
+        from quality_engine.judges import validate
+
+        def fake(model, processor, text, images, **kwargs):
+            self.assertEqual(images[0].size, (24, 36))
+            self.assertEqual(kwargs["temperature"], 0)
+            pick = "first" if np.asarray(images[0]).mean() > 0 else "second"
+            return SimpleNamespace(text=json.dumps({"choice": pick, "reason": "warm"}))
+
+        api = SimpleNamespace(load=Mock(return_value=(None, None)), generate=fake)
+        modules = {
+            "mlx_vlm": api,
+            "mlx_vlm.utils": Mock(),
+            "mlx_vlm.prompt_utils": Mock(),
+        }
+        pair = np.zeros((2, 3, 12, 24, 3))
+        pair[1] = 0.5
+        with (
+            patch.dict(sys.modules, modules),
+            patch("quality_engine.judge_worker.version", return_value="mock"),
+        ):
+            result = qwen(pair, Path("unused"), "test")
+        self.assertEqual(validate("qwen", result)["choice"], "candidate")
+
+    def test_cinematic_cli(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "control.mp4"
+            target = root / "cut.mp4"
+            for file, filters in [
+                (source, "null"),
+                (target, "negate=enable='gte(n,42)'"),
+            ]:
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-nostdin",
+                        "-v",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "testsrc2=s=320x180:r=24:d=4",
+                        "-vf",
+                        filters,
+                        "-c:v",
+                        "libx264",
+                        "-colorspace",
+                        "bt709",
+                        "-color_trc",
+                        "bt709",
+                        "-color_primaries",
+                        "bt709",
+                        file,
+                    ],
+                    check=True,
+                )
+            output = root / "run"
+            cmd = [
+                sys.executable,
+                "-m",
+                "quality_engine.cinematic",
+                source,
+                target,
+                "--profile",
+                "rec709",
+                "--candidate-profile",
+                "rec709",
+                "--same-edit",
+                "--models",
+                "vadb",
+                "qwen",
+                "--model-root",
+                root,
+                "--out",
+                output,
+            ]
+            before = source.read_bytes()
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            data = json.loads((output / "cinematic.json").read_text())
+            self.assertEqual(data["temporal"]["original"]["frames"], 96)
+            self.assertEqual(data["windows"]["selection"]["status"], "unavailable")
+            self.assertEqual(data["windows"]["final"]["status"], "measured")
+            self.assertEqual(data["windows"]["final"]["ordinals"][0], 72)
+            self.assertEqual(data["models"]["qwen"]["status"], "unavailable")
+            self.assertEqual(data["models"]["vadb"]["status"], "unavailable")
+            self.assertEqual(source.read_bytes(), before)
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+
+
 class MachineBenchmark(unittest.TestCase):
     def test_recovery_and_resume(self):
         from quality_engine.benchmark import run

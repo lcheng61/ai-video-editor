@@ -330,6 +330,18 @@ open reports/three-local/review.html
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
 
+## Cinematic motion comparison (Phases 11–13)
+
+Compare two local videos with the same edit. Use these explicit overrides only for verified Rec.709 inputs.
+
+```sh
+.venv/bin/python3 -m quality_engine.cinematic original.mov graded.mov \
+  --same-edit --profile rec709 --candidate-profile rec709 \
+  --out reports/motion-01
+```
+
+Read `cinematic.json` for matched windows, temporal events and display measurements. See [cinematic comparison and optional judges](docs/cinematic-models.md) for auto-detected camera profiles, VADB and Qwen. Trained-model validation remains pending.
+
 ## Automated grading benchmark (Phases 9–10)
 
 After setup, run the known-answer synthetic benchmark from the repository root. No footage, AI weights or votes are needed.
