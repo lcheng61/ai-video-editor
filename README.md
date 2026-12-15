@@ -332,6 +332,8 @@ Inspect each model's status in ai_quality.json. A successful technical screen do
 
 ## Phase 8 blind preference study
 
+See the [proposed unattended cinematic benchmark](docs/CINEMATIC_BENCHMARK.md) for machine assessment, recovery tests and limits on preference claims.
+
 1. Choose independent sets of original clips. Keep takes from the same scene together and avoid trimmed copies. Include similar lighting and camera profiles in both sets when possible. The target is about 20 originals. This example uses two local directories and a single installed look. Choose a fresh output path.
 
 ```bash

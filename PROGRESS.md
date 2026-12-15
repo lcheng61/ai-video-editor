@@ -173,3 +173,7 @@ Added INDEPENDENT_AUDIT.md and linked it from the README. The brief identifies t
 ## Independent review regressions
 
 Reviewed ChatGPT and Claude findings at 32d2149. Reproduced NaN and duplicate-time approvals and added review gates. Added an independent interpolation fixture, a retry deadline regression and encoding benchmark assertions. See [the response](validation/REVIEW_RESPONSE.md) for evidence and remaining integration work. Full verify.sh passed with macOS SDK 26.5 including 62 validator tests. All seven synthetic encoding cases passed separately. No real-footage calibration was performed.
+
+## Cinematic benchmark design
+
+Mapped the cinematic intelligence proposal to a local unattended benchmark in docs/CINEMATIC_BENCHMARK.md. The historical study retained the original on all eight clips. The proposed recovery controls test whether the selector can recognize a known improvement. No new runner, models or human judgments were added. Full verification passed with SDK 26.5 including 62 validator tests.
