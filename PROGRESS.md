@@ -185,3 +185,7 @@ Documented the Phase 9–15 roadmap and implemented the study scorer and synthet
 ## Phase 11 motion and Phase 12–13 adapters
 
 Added matched-edit cinematic comparisons, timestamp partitions, cut-aware measurements, and sequential local VADB and Qwen workers. Fixed a missing verified-LUT catalog lookup found by the D-Log identity run. Two 4K identity checks, a generated VADB tensor test, mocked Qwen tests and full verification passed. Trained models remain pending installation approval. No user media or model weights are tracked.
+
+## Phase 13 trained Qwen 4B smoke test
+
+Linked the installed 4-bit 4B checkpoint and existing project MLX environment using ignored local symlinks. Ran two offline synthetic comparisons in both presentation orders. The original won against the washed-out variant, and identical inputs tied. No new weights downloaded. Real-scene calibration remains open.

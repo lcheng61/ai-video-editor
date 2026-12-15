@@ -1,6 +1,6 @@
 # Cinematic comparison and local judges
 
-Phase 11 compares matched edits at original cadence. Phases 12 and 13 add optional, isolated workers. Both trained-model paths are experimental and await checkpoint testing. The existing grading and approval policies do not consume their opinions.
+Phase 11 compares matched edits at original cadence. Phases 12 and 13 add optional, isolated workers. Qwen3-VL-4B passed two synthetic comparisons. VADB still awaits trained checkpoint testing. The existing grading and approval policies do not consume their opinions.
 
 ## Compare two local files
 
@@ -53,7 +53,17 @@ Adapted for CPU from [Qiao et al., VADB](https://github.com/BestiVictory/VADB/tr
 
 ### Qwen3-VL
 
-The target is the [MLX community 4-bit 8B Instruct conversion](https://huggingface.co/mlx-community/Qwen3-VL-8B-Instruct-4bit) of [Qwen3-VL](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct), listed under Apache 2.0. Use a separate Apple Silicon environment with mlx-vlm and Pillow. Only local model directories are supplied to MLX. Each input is a contact sheet with three ordered frames. This is a still-image comparison. It cannot judge motion. The fixed rubric embeds the declared intent, rejects instructions in depicted text and requests a strict choice plus explanation. Treat explanations as untrusted text. Two runs reverse presentation order, with temperature zero and at most 160 generated tokens each. Inconsistent choices or a decisive preference on identical inputs lead to abstention. A schema failure makes the judge unavailable. A prompt digest identifies the exact intent and rubric.
+The tested local checkpoint is Qwen3-VL-4B-Instruct-4bit. The larger untested target is the [MLX community 4-bit 8B Instruct conversion](https://huggingface.co/mlx-community/Qwen3-VL-8B-Instruct-4bit) of [Qwen3-VL](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct), listed under Apache 2.0. Use a separate Apple Silicon environment with mlx-vlm and Pillow. Only local model directories are supplied to MLX. Each input is a contact sheet with three ordered frames. This is a still-image comparison. It cannot judge motion. The fixed rubric embeds the declared intent, rejects instructions in depicted text and requests a strict choice plus explanation. Treat explanations as untrusted text. Two runs reverse presentation order, with temperature zero and at most 160 generated tokens each. Inconsistent choices or a decisive preference on identical inputs lead to abstention. A schema failure makes the judge unavailable. A prompt digest identifies the exact intent and rubric.
+
+To reuse a local 4B MLX model with mlx-vlm installed in the project virtual environment, run these once from the repository root with both link names unused.
+
+```sh
+mkdir -p .cache/video-analysis/vqa
+ln -s "$HOME/Models/Qwen3-VL-4B-Instruct-4bit" .cache/video-analysis/vqa/qwen
+ln -s "$PWD/.venv" .cache/video-analysis/vqa/qwen-env
+```
+
+Use `--models qwen` for Qwen alone. The links are local and ignored by Git. The trained smoke test in [TEST_REPORT.md](../TEST_REPORT.md#qwen-4b-offline-smoke-test) is separate from the mocked tests.
 
 ## Verification
 

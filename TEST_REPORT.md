@@ -162,3 +162,7 @@ Full verification passed with the macOS 26.5 SDK, including 64 validator tests i
 - Phase 12 tested strict loading and CPU inference with generated CLIP-shaped tensors and seven synthetic scoring heads in the existing isolated environment. Two identical inputs produced identical finite results. The optional test uses no trained weights.
 - Phase 13 tested sheet ordering and rubric handling with mocked MLX responses. Invalid answers and order-dependent preferences were checked. No trained Qwen responses were collected.
 - Full verification with the macOS 26.5 SDK passed, including 68 validator tests in 37.522 seconds. Ruff passed on the new modules and optional worker test. See [commands and limitations](docs/cinematic-models.md). No trained-model quality or performance conclusion is available.
+
+## Qwen 4B offline smoke test
+
+The local Qwen3-VL-4B-Instruct-4bit checkpoint ran with MLX 0.32.5 and mlx-vlm 0.8.4. A 96-frame testsrc2 clip was compared with a washed-out variant (FFmpeg eq brightness 0.32 and saturation 0.15) and with itself. The declared intent was to preserve rich colors, black levels and highlight detail. The model chose the original in both orders against the degraded variant and returned a tie in both orders for identical images. The two judge stages took 5.62 and 5.21 seconds. Worker peak RSS was 3.19 and 3.47 GB, excluding untracked GPU allocations. These tests exercise the installed 4B checkpoint on three sampled frames per side. They do not measure real-scene preference accuracy.
