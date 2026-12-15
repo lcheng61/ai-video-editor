@@ -99,3 +99,14 @@ For an explicitly confirmed same edit use the [cinematic workflow](../../../docs
 ```
 
 Read cinematic.json for decoded windows and temporal evidence. Optional local judges require separate checkpoints. Missing evidence stays unavailable. Never use model preference to grant approval. Run `PYTHONPATH=. .venv/bin/python3 tests/validator_checks.py CinematicTests` for the synthetic checks.
+
+## Install optional cinematic judges
+
+From the repository root on Apple Silicon after setup, use the dedicated installer. Run the command for the requested model only. Get explicit approval before downloading weights or large dependencies. Qwen needs about 3.1 GB of model files and VADB about 773 MB, plus Python environments. The plan without flags does not download anything.
+
+```sh
+.venv/bin/python3 -m quality_engine.install_judge qwen --install
+.venv/bin/python3 -m quality_engine.install_judge vadb --install
+```
+
+Each command verifies pinned SHA-256 hashes and runs a local identity comparison. Replace --install with --check for offline verification. Reuse matching local weights. On checksum errors preserve the existing folder and report the conflicting file. Do not fetch a dataset. Installation is separate from routine validation. Use --models vadb qwen with the paired cinematic command once installed. See [setup and limitations](../../../docs/cinematic-models.md#optional-models).

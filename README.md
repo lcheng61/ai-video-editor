@@ -340,7 +340,18 @@ Compare two local videos with the same edit. Use these explicit overrides only f
   --out reports/motion-01
 ```
 
-Read `cinematic.json` for matched windows, temporal events and display measurements. See [cinematic comparison and optional judges](docs/cinematic-models.md) for auto-detected camera profiles, VADB and Qwen. Qwen3-VL-4B passed two offline synthetic comparisons. Trained VADB testing remains pending.
+Read `cinematic.json` for matched windows, temporal events and display measurements. See [cinematic comparison and optional judges](docs/cinematic-models.md) for auto-detected camera profiles, VADB and Qwen. Both trained models passed local synthetic smoke tests.
+
+### Install optional cinematic judges
+
+After setup on Apple Silicon, run either or both commands from the repository root. Phase 12 uses VADB (773 MB of weights). Phase 13 uses Qwen3-VL-4B (3.1 GB of weights). Allow additional space for Python dependencies.
+
+```sh
+.venv/bin/python3 -m quality_engine.install_judge vadb --install
+.venv/bin/python3 -m quality_engine.install_judge qwen --install
+```
+
+The installer verifies checksums, reuses matching files and runs a synthetic inference test. Replace `--install` with `--check` to verify offline. Add `--models vadb qwen` to the comparison above with a fresh output directory. Check each model's status in `cinematic.json` before interpreting its results.
 
 ## Automated grading benchmark (Phases 9–10)
 

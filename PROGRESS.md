@@ -189,3 +189,7 @@ Added matched-edit cinematic comparisons, timestamp partitions, cut-aware measur
 ## Phase 13 trained Qwen 4B smoke test
 
 Linked the installed 4-bit 4B checkpoint and existing project MLX environment using ignored local symlinks. Ran two offline synthetic comparisons in both presentation orders. The original won against the washed-out variant, and identical inputs tied. No new weights downloaded. Real-scene calibration remains open.
+
+## Optional model installers and Phase 12 trained inference
+
+Added explicit Qwen and VADB setup commands to the validator skill and README. Verified the installed 4B checkpoint, downloaded the authorized VADB weights and tested both judges offline. The identical-input and degraded-input controls passed. No weights, local environments or reports are committed. See TEST_REPORT.md for limitations.

@@ -1611,6 +1611,48 @@ class BlindStudy(unittest.TestCase):
             self.assertTrue((dest / "agreement.json").exists())
 
 
+class JudgeInstallerTests(unittest.TestCase):
+    def test_download_and_reuse(self):
+        from quality_engine.install_judge import weights
+        from unittest.mock import patch
+
+        with patch("builtins.print"), TemporaryDirectory() as tmp:
+            target = Path(tmp) / "model"
+            items = {
+                "test.pt": (
+                    "https://example.invalid",
+                    hashlib.sha256(b"ok").hexdigest(),
+                )
+            }
+
+            def fetch(cmd, check):
+                Path(cmd[-1]).write_bytes(b"ok")
+
+            with patch("subprocess.run", side_effect=fetch) as run:
+                weights(target, items)
+                weights(target, items)
+                run.assert_called_once()
+                (target / "test.pt").write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    weights(target, items)
+                self.assertEqual((target / "test.pt").read_bytes(), b"changed")
+                run.assert_called_once()
+
+    def test_reject_incomplete_download(self):
+        from quality_engine.install_judge import weights
+        from unittest.mock import patch
+
+        with (
+            patch("builtins.print"),
+            TemporaryDirectory() as tmp,
+            patch("subprocess.run"),
+        ):
+            target = Path(tmp) / "model"
+            with self.assertRaises(ValueError):
+                weights(target, {"bad": ("https://example.invalid", "0" * 64)})
+            self.assertFalse(target.exists())
+
+
 class CinematicTests(unittest.TestCase):
     def test_partitions(self):
         from quality_engine.cinematic import align, plan

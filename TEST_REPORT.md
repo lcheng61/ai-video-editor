@@ -166,3 +166,15 @@ Full verification passed with the macOS 26.5 SDK, including 64 validator tests i
 ## Qwen 4B offline smoke test
 
 The local Qwen3-VL-4B-Instruct-4bit checkpoint ran with MLX 0.32.5 and mlx-vlm 0.8.4. A 96-frame testsrc2 clip was compared with a washed-out variant (FFmpeg eq brightness 0.32 and saturation 0.15) and with itself. The declared intent was to preserve rich colors, black levels and highlight detail. The model chose the original in both orders against the degraded variant and returned a tie in both orders for identical images. The two judge stages took 5.62 and 5.21 seconds. Worker peak RSS was 3.19 and 3.47 GB, excluding untracked GPU allocations. These tests exercise the installed 4B checkpoint on three sampled frames per side. They do not measure real-scene preference accuracy.
+
+## Phase 12 trained VADB and installer checks
+
+The authors' encoder and two GitHub scoring checkpoints totaled 773,003,614 bytes. The Git object IDs for both heads matched the pinned upstream tree. The installer pins the SHA-256 of each retrieved file. No VADB dataset was downloaded. Torch 2.15.0, torchvision 0.29.2 and timm 1.0.32 ran on CPU.
+
+All seven VADB deltas were zero on identical synthetic inputs. On the Phase 13 washed-out variant the original overall score was 3.6314 and the candidate 3.2160. Composition also changed by −0.5042 despite unchanged geometry. Attribute heads can respond to unrelated changes. Do not interpret a score change as a causal diagnosis.
+
+A sequential offline run reproduced the exact VADB scores and Qwen chose the original. VADB took 3.30 seconds with worker peak RSS of 1.47 GB and Qwen took 6.09 seconds with 1.62 GB RSS. These figures exclude untracked GPU memory and do not establish preference accuracy.
+
+Both installer commands reused existing environments and verified real checkpoints. The Qwen release configuration and tokenizer files matched the recorded hashes, and the weights matched the published LFS SHA-256. Synthetic installer tests cover staging, reuse, checksum failure and preservation of preexisting files. Fresh dependency installation and a second full Qwen download were not exercised.
+
+Full verification passed with the macOS 26.5 SDK, including 70 validator tests.

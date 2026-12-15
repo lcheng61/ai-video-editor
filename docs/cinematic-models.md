@@ -1,6 +1,6 @@
 # Cinematic comparison and local judges
 
-Phase 11 compares matched edits at original cadence. Phases 12 and 13 add optional, isolated workers. Qwen3-VL-4B passed two synthetic comparisons. VADB still awaits trained checkpoint testing. The existing grading and approval policies do not consume their opinions.
+Phase 11 compares matched edits at original cadence. Phases 12 and 13 add optional, isolated workers. Both trained judges passed synthetic smoke tests on Apple Silicon. The existing grading and approval policies do not consume their opinions.
 
 ## Compare two local files
 
@@ -24,6 +24,17 @@ Open cinematic.json in the output directory.
 - **models** records optional outputs on the final window only. Each worker uses the same synchronized converted frames clipped to unit display range. Indices are relative to the final window. A missing worker or file, malformed answer, cut or timeout leaves the relevant assessment unavailable. The command may succeed with unavailable judges. Check each status before comparing results.
 
 ## Optional models
+
+After repository setup, use the optional installer on Apple Silicon (tested with Python 3.12). Run just the command for the model you need.
+
+```sh
+.venv/bin/python3 -m quality_engine.install_judge vadb --install
+.venv/bin/python3 -m quality_engine.install_judge qwen --install
+```
+
+Omit the flag to preview paths and package pins. Use `--check` for checksum verification and offline inference on synthetic identical inputs. Only `--install` can download weights and Python packages. VADB uses about 773 MB for its three files. Qwen uses about 3.1 GB under `~/Models/Qwen3-VL-4B-Instruct-4bit` and a local symlink. The installer reuses compatible files and existing environments. Missing environments are created under the default model root. Keep the Phase 7 env if already installed. If a runtime is missing dependencies, inspect the reported environment before changing it.
+
+The installer checks SHA-256 values before publishing a downloaded directory. A changed or incomplete existing checkpoint produces an error. Preserve it and use a clean location or restore the reported file from the pinned release. The Google Drive encoder may be rate limited. Retry later if the response fails verification. The [Qwen release](https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit/tree/2fd8dacbdb8f1e54b8c005f081ec5bf79c56376b) is pinned to the tested 4B version. Other models require separate provisioning.
 
 Use locally provisioned and trusted files. No model weights or source videos are bundled. Neither worker installs anything. Use `--model-root` to change the default directory shown below.
 
