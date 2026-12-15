@@ -1,6 +1,6 @@
 # End-to-end cinematic grading benchmark
 
-Design for an unattended local run on the 16 GB Mac. This is a proposed protocol, not an installed runner. It operationalizes [Cinematic Intelligence Engine](CINEMATIC_INTELLIGENCE_DESIGN.md), especially sections 4, 8 and 9, and the [independent review](../validation/REVIEW_RESPONSE.md).
+Phases 9 and 10 implement the first local runner for the 16 GB Mac. The broader protocol below describes the target system. It operationalizes [Cinematic Intelligence Engine](CINEMATIC_INTELLIGENCE_DESIGN.md), especially sections 4, 8 and 9, and the [independent review](../validation/REVIEW_RESPONSE.md).
 
 ## Decision to test
 
@@ -68,9 +68,32 @@ One local manifest pins source SHA-256, session, split, scene, declared intent, 
 
 Average pairs within shot and look before averaging shots. Bootstrap paired policy differences by independent session with a fixed seed and report 95% intervals, paired counts and missingness. With too few sessions report descriptive counts only. Never tune on the locked split. Consider fusion only if independent labels show a positive lower confidence bound against the best single evaluator without weaker safety.
 
-## First implementation milestone
+## Running Phases 9 and 10
 
-Build a read-only scorer for existing study folders and a separate synthetic challenge generator. Require stable results on rerun, detection of an always-original selector on recovery trials, swapped-label tests, no votes written and a successful resume after interruption. Then add motion windows and export checks, followed by optional challenger models. Keep historical reports immutable. Cache by source, transform, decoded window, version and configuration. Write new results atomically. No GUI approval, publication or final user export belongs in a benchmark run.
+From the repository root after setup, choose a fresh directory for each experiment.
+
+```sh
+source .venv/bin/activate
+python3 -m quality_engine.benchmark --out reports/synthetic-01
+python3 -m quality_engine.benchmark --study reports/my-study --out reports/assess-01
+python3 -m quality_engine.benchmark --study reports/my-study --out reports/assess-01 --resume
+```
+
+The first command stands alone. The second needs a [prepared study](../README.md#phase-8-blind-preference-study). The third demonstrates restart. The output directory must be outside the input study. An interrupted run can reuse completed per-clip and synthetic checkpoints with matching input, source code, configuration and library version fingerprints. Final files are published through local hard links without replacing an existing file. Use a filesystem with hard-link support. Invalid study data stops the run. A successful process exit means the measurements completed, even when detectors miss injected defects.
+
+| Local artifact | Interpretation |
+|---|---|
+| run.json | Resume contract. Preserve the original study for provenance. |
+| benchmark.md and benchmark.json | Human-readable tables and machine counts. Time and peak process RSS describe the initial scoring run, excluding study preparation. CLI output on resume measures that invocation. |
+| Source digest JSON files | Saved selection, optimizer reasons, style and validator evidence, and pair deltas under data. |
+| pairs.csv | Ten rows per source. Each value is the right mode minus the left in normalized display units. The same_preview flag refers to three preview images. Distinct pair counts collapse matching preview sets within each shot. |
+| challenges.json | Under data, find the random seed, recovery decisions, absolute errors, detector thresholds and temporal events. Unavailable results count toward the total and never count as hits. |
+
+**Phase 9** checks the manifest, source identities, published study digest, preview grouping metadata, ordered sample times, frame averages and saved selection. The mean check allows 1e-7 absolute rounding error. It replays the existing eligibility and gain ranking over stored validation statuses. It does not decode the originals, verify the PNG bytes, rerun the latest frame evaluator or establish distinct decoded PTS. Results are historical. Human agreement stays null.
+
+**Phase 10** uses seeded in-memory display RGB fixtures. Additive brightness and red/blue offsets of 0.015, 0.030 and 0.045 remain inside the unit domain. The blind selector sees three anonymous transforms in both orders and abstains without a unique eligible winner. Score against the original clean array only after selection. Compare the balanced optimizer on a 17³ synthetic identity LUT with separate three-frame training, holdout and test sets. Report mean absolute RGB error in normalized units. Improvement requires a decrease greater than 1e-6. This measures display offsets, not physical exposure or real-camera tint recovery.
+
+Three levels of each of eleven signals exercise temporal events, native spatial measurements and color thresholds. Hold and blackout require interval overlap of at least 0.5 IoU. Flicker and tint pulse use event presence. A short hold classified only as a duplicate misses the freeze target. Negative controls test temporal alarms only. Strength is ordinal, not a common perceptual scale. No additional AI models run. Full encoded-file integrity, audio, Resolve matching and the multi-model tournament remain separate work.
 
 Existing checks available now from the project root
 

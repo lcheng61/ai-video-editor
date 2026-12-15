@@ -330,9 +330,28 @@ open reports/three-local/review.html
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
 
+## Automated grading benchmark (Phases 9–10)
+
+After setup, run the known-answer synthetic benchmark from the repository root. No footage, AI weights or votes are needed.
+
+```sh
+source .venv/bin/activate
+python3 -m quality_engine.benchmark --out reports/controls-01
+cat reports/controls-01/benchmark.md
+```
+
+To include a completed Phase 8 study, run the following with your study directory. You can use the prepared study before anyone votes.
+
+```sh
+python3 -m quality_engine.benchmark --study reports/my-study --out reports/assessment-01
+cat reports/assessment-01/benchmark.json
+```
+
+Use a fresh output path outside the study. To continue after interruption, repeat the same command with `--resume`. A changed study or implementation requires a fresh path. See [benchmark outputs and interpretation](docs/CINEMATIC_BENCHMARK.md#running-phases-9-and-10) and [measured results](TEST_REPORT.md#phases-9-and-10). The separate `python3 -m quality_engine benchmark` command probes optional model availability.
+
 ## Phase 8 blind preference study
 
-See the [proposed unattended cinematic benchmark](docs/CINEMATIC_BENCHMARK.md) for machine assessment, recovery tests and limits on preference claims.
+See the [unattended cinematic benchmark design](docs/CINEMATIC_BENCHMARK.md) for machine assessment, recovery tests and limits on preference claims.
 
 1. Choose independent sets of original clips. Keep takes from the same scene together and avoid trimmed copies. Include similar lighting and camera profiles in both sets when possible. The target is about 20 originals. This example uses two local directories and a single installed look. Choose a fresh output path.
 

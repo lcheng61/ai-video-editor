@@ -1566,6 +1566,35 @@ class BlindStudy(unittest.TestCase):
                         for b in row["independent"]
                     )
                 )
+            from quality_engine import benchmark
+            from unittest.mock import patch
+
+            out = root / "assessment"
+            before = {p: p.read_bytes() for p in dest.rglob("*.json")}
+            with patch(
+                "quality_engine.challenges.challenge", side_effect=InterruptedError
+            ):
+                with self.assertRaises(InterruptedError):
+                    benchmark.run(dest, out)
+            with patch.object(benchmark, "score", side_effect=AssertionError):
+                result = benchmark.run(dest, out, resume=True)
+            self.assertEqual(result["study"]["clips"], 2)
+            self.assertIsNone(result["study"]["human_agreement"])
+            self.assertEqual(len((out / "pairs.csv").read_text().splitlines()), 21)
+            self.assertEqual(before, {p: p.read_bytes() for p in dest.rglob("*.json")})
+            with self.assertRaises(FileExistsError):
+                benchmark.run(dest, out)
+            with self.assertRaises(ValueError):
+                benchmark.run(dest, dest / "nested")
+            with self.assertRaises(ValueError):
+                benchmark.run(None, out, resume=True)
+            rows[0]["independent"][1] = rows[0]["independent"][0]
+            with self.assertRaises(ValueError):
+                benchmark.score(rows[0])
+            rows[1]["metrics"]["technical"]["frames"][0]["mid"] = float("nan")
+            with self.assertRaises(ValueError):
+                benchmark.score(rows[1])
+            rows = study.read_rows(dest)
             for action, row in zip(("freeze", "score"), rows):
                 data = dict(
                     study=study.study_id(rows),
@@ -1580,6 +1609,56 @@ class BlindStudy(unittest.TestCase):
                     capture_output=True,
                 )
             self.assertTrue((dest / "agreement.json").exists())
+
+
+class MachineBenchmark(unittest.TestCase):
+    def test_recovery_and_resume(self):
+        from quality_engine.benchmark import run
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "controls"
+            result = run(None, out)
+            self.assertIsNone(result["study"])
+            counts = result["synthetic"]
+            self.assertEqual(counts["recovery_trials"], 9)
+            self.assertEqual(counts["defect_trials"], 33)
+            self.assertEqual(counts["controls"], 10)
+            self.assertEqual(counts["order_changes"], 0)
+            self.assertGreater(
+                counts["choices"]["inverse"], counts["always_original_wins"]
+            )
+            self.assertGreater(counts["optimizer_improved"], 0)
+            self.assertEqual(counts["choices"].get("wrong", 0), 0)
+            path = out / "challenges.json"
+            doc = json.loads(path.read_text())
+            for case in doc["data"]["recovery"]:
+                self.assertLess(case["mae"]["inverse"], 1e-12)
+                self.assertGreater(case["mae"]["wrong"], case["mae"]["unchanged"])
+            hits = {r["kind"] for r in doc["data"]["signals"] if r["passed"]}
+            self.assertTrue({"hold", "blackout", "banding", "night", "fade"} <= hits)
+            with patch(
+                "quality_engine.challenges.challenge", side_effect=AssertionError
+            ):
+                self.assertEqual(run(None, out, True)["synthetic"], counts)
+            doc["data"]["summary"]["detected"] = 1000
+            path.write_text(json.dumps(doc))
+            with self.assertRaisesRegex(ValueError, "checkpoint"):
+                run(None, out, True)
+
+    def test_blind_order_and_tie(self):
+        from quality_engine.challenges import select
+
+        x = np.full((12, 3), 0.28)
+        samples = list(enumerate([x] * 3))
+        good = lambda z: z + 0.03
+        bad = lambda z: z - 0.03
+        for pair, key in [
+            ({"A": good, "B": bad}, "A"),
+            ({"B": good, "A": bad}, "B"),
+            ({"A": good, "B": good}, None),
+        ]:
+            self.assertEqual(select(samples, pair)[0], key)
 
 
 class AuditRegression(unittest.TestCase):

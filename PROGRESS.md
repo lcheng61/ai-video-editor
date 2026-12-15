@@ -177,3 +177,7 @@ Reviewed ChatGPT and Claude findings at 32d2149. Reproduced NaN and duplicate-ti
 ## Cinematic benchmark design
 
 Mapped the cinematic intelligence proposal to a local unattended benchmark in docs/CINEMATIC_BENCHMARK.md. The historical study retained the original on all eight clips. The proposed recovery controls test whether the selector can recognize a known improvement. No new runner, models or human judgments were added. Full verification passed with SDK 26.5 including 62 validator tests.
+
+## Phases 9 and 10 · Automated grading benchmark
+
+Documented the Phase 9–15 roadmap and implemented the study scorer and synthetic challenge runner. Replayed eight saved DJI study records without touching footage or votes. Verified fresh and resumed outputs and synthetic-only execution. The selector chose five of nine supplied inverse corrections and abstained on four. The optimizer reduced error in seven. Detectors matched 24 of 33 injected cues, with no temporal alarms on ten controls. See TEST_REPORT.md for the tint and blur limitations. No new dependencies or models. Full verification with SDK 26.5 passed including 64 validator tests.

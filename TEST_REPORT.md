@@ -131,3 +131,26 @@ Ran color_engine.study prepare on eight original DJI clips from two recording se
 The sum of clip processing times was 77.145 seconds with warmed profile caches. Python peak RSS reached 286,212,096 bytes. This excludes child process memory and initial discovery. The 40 clip-mode cases produced 32 distinct preview sets and 96 PNGs. See study.json and the individual metrics.json files after blind voting. Agreement is pending real votes. No expert consensus or human labels were fabricated.
 
 Three BlindStudy checks passed including duplicate content rejection, wrong-stage votes, freezing, final write protection, disjoint timestamps, resume and a synthetic two-clip end-to-end run. SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ./verify.sh passed, including 58 validator tests in 32.950 seconds.
+
+## Phases 9 and 10
+
+Local run with the existing virtual environment
+
+```sh
+.venv/bin/python3 -m quality_engine.benchmark --study reports/phase8-review --out reports/phase9-10-pilot
+.venv/bin/python3 -m quality_engine.benchmark --out reports/phase10-synthetic
+PYTHONPATH=. .venv/bin/python3 tests/validator_checks.py MachineBenchmark BlindStudy
+```
+
+The local study directory is excluded from Git. New checkouts can run the synthetic command and tests, which prepare their own controls. Fresh combined runs produced byte-identical pairs.csv, benchmark.md and challenges.json. Resuming recovered the same metrics. The synthetic-only result matched the combined challenge data. Combined execution recorded 1.283 seconds and 174,931,968 bytes of peak process RSS. This excludes original decoding, grading and model inference.
+
+| Test | Result |
+|---|---|
+| Saved DJI study | Original retained 8/8. Of 24 attempted adaptations, 22 requested review, 2 rejected, 23 preserved style. Eight shared the original preview. There were 55 distinct within-shot preview pairs across 80 mode pairs. |
+| Supplied inverse | 5/9 selected, 4 abstentions, 0 wrong directions and 0 order reversals. Always retaining the input would solve 0/9. |
+| Balanced optimizer | Reduced mean absolute RGB error in 7/9 cases, obtained independent technical approval in 5/9. |
+| Defect cues | 24/33 matched, eight missed, one unavailable. Ten intentional temporal controls produced zero alarms. |
+
+The selector abstained for the smallest bright offset and every tint offset. The existing gain rule rewards exposure or recovered tonal detail. Neutral tint recovery alone earns no direct credit. Both stronger inverse tints exceeded the chroma-change limit. No grading thresholds were changed. All three blur trials missed the target, including one unavailable sharpness estimate. Other misses were the weakest flicker, hold, noise and saturation, plus the first two shadow levels. Several cases fall below current advisory thresholds. This challenge set is diagnostic and does not estimate production accuracy. The study still confounds camera profile and split.
+
+Full verification passed with the macOS 26.5 SDK, including 64 validator tests in 34.404 seconds. Both new modules passed Ruff checks.
