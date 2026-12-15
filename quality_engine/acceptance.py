@@ -125,9 +125,50 @@ def evaluate(pixels, technical, original, candidate, protect=False):
             reason="Insufficient independent frames",
             failures=["samples"],
         )
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            return _evaluate(pixels, technical, original, candidate, protect)
+    except (ValueError, TypeError, ArithmeticError) as exc:
+        return dict(
+            status="HUMAN_REVIEW_REQUIRED",
+            reason=f"Invalid validation evidence ({type(exc).__name__})",
+            failures=["invalid_evidence"],
+            retry=False,
+        )
+
+
+def _rgb(x, shape=None):
+    x = np.asarray(x)
+    if (
+        x.ndim not in (2, 3)
+        or x.shape[-1] != 3
+        or not x.size
+        or (shape is not None and x.shape != shape)
+        or x.dtype.kind not in "fiu"
+        or not np.isfinite(x).all()
+    ):
+        raise ValueError("Expected finite matching RGB samples")
+    return x
+
+
+def _evaluate(pixels, technical, original, candidate, protect):
     rows = []
+    previous = -1
     for t, x in pixels:
-        row = compare_frame(technical(x), original(x), candidate(x), protect)
+        if not isinstance(t, (float, int, np.floating, np.integer)) or isinstance(
+            t, bool
+        ):
+            raise TypeError("Expected numeric timestamp")
+        t = float(t)
+        if not np.isfinite(t) or t < 0 or t <= previous:
+            raise ValueError("Expected increasing nonnegative timestamps")
+        previous = t
+        x = _rgb(x)
+        outputs = [_rgb(fn(x), x.shape) for fn in (technical, original, candidate)]
+        row = compare_frame(*outputs, protect)
+        for key in ("technical", "original", "candidate"):
+            if not np.isfinite(list(row[key].values())).all():
+                raise ValueError("Invalid frame measurements")
         rows.append(dict(row, seconds=t))
     changes = np.diff([r["candidate"]["mean"] - r["original"]["mean"] for r in rows])
     drift = float(np.max(np.abs(changes)))
@@ -137,6 +178,8 @@ def evaluate(pixels, technical, original, candidate, protect=False):
     gains = np.array([r["gain"] for r in rows])
     support = float(np.mean(gains > 0))
     gain = float(gains.mean())
+    if not np.isfinite([gain, support, drift]).all():
+        raise ValueError("Invalid summary measurements")
     if failures:
         status, reason = "REJECT", "New artifact risk or protected lighting change"
     elif gain < -POLICY["minimum_gain"]:

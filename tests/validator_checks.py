@@ -977,6 +977,25 @@ class ClosedLoopChecks(unittest.TestCase):
         r = search(None, None, "faithful", {}, 5, 0)
         self.assertEqual(len(r["attempts"]), 0)
 
+    def test_retry_deadline_during_attempt(self):
+        from unittest.mock import Mock, patch
+        from color_engine.loop import search
+
+        with patch("color_engine.loop.monotonic", return_value=0) as clock:
+
+            def propose(index, settings):
+                clock.return_value = 11
+                return dict(
+                    index=index, status="ACCEPT_WITH_WARNINGS", gain=0.02, sha256="abc"
+                )
+
+            final = Mock(return_value=dict(status="ACCEPT"))
+            result = search(propose, final, "faithful", {}, 5, 10)
+        self.assertEqual(result["stop"], "Retry budget exhausted")
+        self.assertEqual(len(result["attempts"]), 1)
+        final.assert_called_once_with(result["attempts"][0])
+        self.assertEqual(result["status"], "ACCEPT_WITH_WARNINGS")
+
     def test_final_only_once(self):
         history = [("ACCEPT_WITH_WARNINGS", 0.02), ("REJECT", 0.1), ("ACCEPT", 0.01)]
         r, calls = self.trial(history, "ACCEPT")
@@ -1561,6 +1580,85 @@ class BlindStudy(unittest.TestCase):
                     capture_output=True,
                 )
             self.assertTrue((dest / "agreement.json").exists())
+
+
+class AuditRegression(unittest.TestCase):
+    def setUp(self):
+        self.x = np.full((16, 16, 3), 0.28)
+
+    def decision(self, times=(0, 1, 2), bad=None, stage=0):
+        from quality_engine.acceptance import evaluate
+        from color_engine.core import identity
+
+        samples = [(t, self.x.copy()) for t in times]
+        transforms = [identity, identity, lambda x: x + 0.03]
+        if bad is not None:
+            if stage:
+                fn = transforms[stage - 1]
+                transforms[stage - 1] = lambda x: bad if x is samples[-1][1] else fn(x)
+            else:
+                samples[-1] = (times[-1], bad)
+        result = evaluate(samples, *transforms)
+        json.dumps(result, allow_nan=False)
+        return result["status"]
+
+    def test_invalid_rgb(self):
+        for stage in range(4):
+            for value in (np.nan, np.inf, -np.inf):
+                bad = self.x.copy()
+                bad[0, 0, 0] = value
+                with self.subTest(stage=stage, value=value):
+                    self.assertEqual(
+                        self.decision(bad=bad, stage=stage), "HUMAN_REVIEW_REQUIRED"
+                    )
+            for bad in (
+                np.empty((0, 3)),
+                np.zeros((4, 4)),
+                np.full_like(self.x, 1e308),
+            ):
+                self.assertEqual(
+                    self.decision(bad=bad, stage=stage), "HUMAN_REVIEW_REQUIRED"
+                )
+        self.assertEqual(
+            self.decision(bad=self.x[:1], stage=3), "HUMAN_REVIEW_REQUIRED"
+        )
+
+    def test_static_and_invalid_times(self):
+        self.assertEqual(self.decision(), "ACCEPT")
+        for times in (
+            (0, 1),
+            (0, 0, 0),
+            (0, 2, 1),
+            (-1, 0, 1),
+            (0, 1, np.nan),
+            (0, 1, np.inf),
+        ):
+            with self.subTest(times=times):
+                self.assertEqual(self.decision(times), "HUMAN_REVIEW_REQUIRED")
+
+    def test_nonlinear_rgb_oracle(self):
+        from itertools import permutations
+        from color_engine.core import Table
+
+        # Red varies fastest. Corner outputs encode RG, GB, BR.
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pairs.cube"
+            path.write_text("""LUT_3D_SIZE 2
+0 0 0
+0 0 0
+0 0 0
+1 0 0
+0 0 0
+0 0 1
+0 1 0
+1 1 1
+""")
+            x = np.array(
+                list(permutations([0.1, 0.4, 0.8])) + [(0.5, 0.5, 0.5), (1, 0, 1)]
+            )
+            y = np.roll(x, -1, axis=1)
+            np.testing.assert_allclose(Table(path)(x), np.minimum(x, y), atol=1e-6)
+            np.testing.assert_allclose(Table(path, "trilinear")(x), x * y, atol=1e-6)
 
 
 if __name__ == "__main__":

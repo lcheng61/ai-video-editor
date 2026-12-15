@@ -169,3 +169,7 @@ Added ALGORITHMS_AND_METHODOLOGY.md and a README entry. The implementation basel
 ## Independent audit handoff
 
 Added INDEPENDENT_AUDIT.md and linked it from the README. The brief identifies the original 5957e53 baseline, independent tests, known limitations and evidence required for each verdict. Verified local links and anchors. Full repository verification passed with the installed macOS 26.5 SDK, including 58 validator tests. The independent audit itself remains for the reviewer.
+
+## Independent review regressions
+
+Reviewed ChatGPT and Claude findings at 32d2149. Reproduced NaN and duplicate-time approvals and added review gates. Added an independent interpolation fixture, a retry deadline regression and encoding benchmark assertions. See [the response](validation/REVIEW_RESPONSE.md) for evidence and remaining integration work. Full verify.sh passed with macOS SDK 26.5 including 62 validator tests. All seven synthetic encoding cases passed separately. No real-footage calibration was performed.

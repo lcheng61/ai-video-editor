@@ -2,12 +2,37 @@
 
 from datetime import datetime
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 TAGS = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv"
+
+
+def check_results(results):
+    metrics = {r["label"]: r["metrics"] for r in results}
+    expected = {"sd20", "sd42", "uhd32", "ramp1", "ramp4", "ramp8", "ramp16"}
+    if set(metrics) != expected or len(results) != len(expected):
+        raise AssertionError("Missing or duplicate benchmark case")
+    for label, row in metrics.items():
+        for name in ("PSNR", "SSIM"):
+            v = row.get(name)
+            if label == "ramp1" and name == "PSNR" and v == "inf":
+                continue
+            if type(v) not in (int, float) or not math.isfinite(v):
+                raise AssertionError(f"{label} invalid {name} {v!r}")
+    if metrics["ramp1"]["PSNR"] != "inf" or metrics["ramp1"]["SSIM"] != 1:
+        raise AssertionError("Lossless self-comparison failed")
+    if any(metrics["sd20"][key] <= metrics["sd42"][key] for key in ("PSNR", "SSIM")):
+        raise AssertionError("Heavy compression should reduce PSNR and SSIM")
+    if (
+        not metrics["ramp4"]["PSNR"]
+        > metrics["ramp8"]["PSNR"]
+        > metrics["ramp16"]["PSNR"]
+    ):
+        raise AssertionError("Coarser ramp quantization should reduce PSNR")
 
 
 def make(path, source, *args):
@@ -90,6 +115,7 @@ def run(work, out):
         results.append(check(label, work / "ramp1.mkv", candidate, 1))
     (out / "benchmark.json").write_text(json.dumps(results, indent=2) + "\n")
     print(out)
+    check_results(results)
 
 
 if __name__ == "__main__":
