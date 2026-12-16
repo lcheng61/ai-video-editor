@@ -1,6 +1,6 @@
 ---
 name: clip-advisor
-description: Analyse a local video clip and generate professional two-part guidance: (1) how to improve capture technique for the next shoot, and (2) how to compensate the current clip using editing techniques and an adaptive LUT. Includes cinematographic scene analysis — lighting direction, subject placement, posture and expression tips — using cv2.FaceDetectorYN.
+description: "Analyse a local video clip and generate professional two-part guidance: (1) how to improve capture technique for the next shoot, and (2) how to compensate the current clip using editing techniques and an adaptive LUT. Includes cinematographic scene analysis — lighting direction, subject placement, posture and expression tips — using cv2.FaceDetectorYN."
 ---
 
 # Clip Advisor

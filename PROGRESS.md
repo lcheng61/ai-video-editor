@@ -193,3 +193,7 @@ Linked the installed 4-bit 4B checkpoint and existing project MLX environment us
 ## Optional model installers and Phase 12 trained inference
 
 Added explicit Qwen and VADB setup commands to the validator skill and README. Verified the installed 4B checkpoint, downloaded the authorized VADB weights and tested both judges offline. The identical-input and degraded-input controls passed. No weights, local environments or reports are committed. See TEST_REPORT.md for limitations.
+
+## Offline verification prerequisite
+
+Quoted the clip-advisor description so skill metadata passes YAML validation. Disabled YuNet fetching during synthetic clip-advisor tests. All 41 clip-advisor tests passed offline. Normal interactive behavior is unchanged.

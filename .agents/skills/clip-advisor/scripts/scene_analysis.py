@@ -36,6 +36,8 @@ def _model_path(repo_root: Path) -> Path:
 
 def _ensure_model(repo_root: Path) -> Path | None:
     """Return path to the YuNet model, downloading it if needed."""
+    if os.environ.get("CLIP_ADVISOR_OFFLINE") == "1":
+        return None
     path = _model_path(repo_root)
     if path.exists() and path.stat().st_size > 100_000:
         return path

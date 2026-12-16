@@ -1,6 +1,7 @@
 """Synthetic clip-advisor integration tests. All fixtures generated locally via FFmpeg."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -9,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+os.environ["CLIP_ADVISOR_OFFLINE"] = "1"
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 
