@@ -474,16 +474,39 @@ skill-color-view "/footage/clip.MP4" --profile rec709 --out reports/color-view \
 
 ### `skill-clip-advisor` — Clip Advisor
 
-**Goal:** Analyse one clip's measured signals and return two-part professional guidance: (1) what to change at the **next shoot** at the camera-setting level, and (2) what can still be fixed in **DaVinci Resolve** on this clip, including adaptive LUT hints.
+**Goal:** Analyse one clip's measured signals and return **two-part professional guidance**:
+
+1. **Capture lesson** — what to change at the _next shoot_, at the camera-setting level (DJI-specific where applicable)
+2. **Editing fix** — what can still be recovered in _DaVinci Resolve_ on this clip, with step-by-step Resolve instructions and an adaptive LUT hint
+
+The skill covers both **technical quality** (exposure, noise, banding, shake) and **cinematographic scene quality** (lighting direction, subject placement, face exposure, composition) — giving creators feedback on the full picture rather than just pixel metrics.
 
 ```sh
 skill-clip-advisor "/footage/clip.MOV" --out reports/advice --samples 8
+
 # Also generate a compensating adaptive LUT:
 skill-clip-advisor "/footage/clip.MOV" --out reports/advice \
   --compensate --library ~/LUTs --look natural.cube
+
+# Skip face detection (faster for clips with no people):
+skill-clip-advisor "/footage/clip.MOV" --out reports/advice --no-scene
 ```
 
-**Detected signals and guidance topics:**
+**Flags:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--samples N` | 8 | Number of evenly-spaced frames to analyse (2–30) |
+| `--compensate` | off | Generate a compensating adaptive LUT alongside the report |
+| `--library PATH` | — | LUT library folder (required with `--compensate`) |
+| `--look FILE` | `natural.cube` | Base look for the adaptive LUT |
+| `--no-scene` | off | Skip face/scene analysis (faster; useful for no-people clips) |
+
+---
+
+#### Part 1 — Technical Signals
+
+Measured from pixel data via `quality_engine.color` and `quality_engine.spatial`. Shake uses consecutive-frame phase correlation.
 
 | Signal | Trigger | Capture lesson | Editing fix |
 |---|---|---|---|
@@ -497,6 +520,53 @@ skill-clip-advisor "/footage/clip.MOV" --out reports/advice \
 | Flat contrast | Tonal range < 0.35 | Add contrast in-camera or shoot Log | Adaptive LUT `mid` |
 | Camera shake | Frame displacement > 2 px | Use gimbal or OIS | Resolve Stabilisation |
 
+Rules live in `scripts/ca_rules.py`. LUT parameter hints (`white`, `black`, `blue`, `mid`) feed directly into the adaptive-lut skill when `--compensate` is used.
+
+---
+
+#### Part 2 — Scene & People Signals
+
+**Why this exists:** Technical quality signals tell you whether highlights are clipped, but they cannot tell you whether the subject is backlit, whether the face is on the rule-of-thirds grid, or whether harsh side lighting is creating unflattering shadows. These are the signals that most distinguish a _professional_ look from an amateur one — and they are fully correctable at the camera stage, often with zero extra equipment.
+
+**How it works:**
+
+1. **Face detection** — `cv2.FaceDetectorYN` (YuNet neural net, 231 KB ONNX model downloaded once to `.cache/models/`). YuNet returns a face bounding box plus 5 key points (right eye, left eye, nose, right mouth corner, left mouth corner). These are sufficient for all placement and lighting analysis without requiring a full 468-point face mesh.
+
+   > MediaPipe face mesh was evaluated but requires `numpy<2`, which is incompatible with this project (`numpy>=2`). YuNet is built into `opencv-python 5.x` with no extra install.
+
+2. **Lighting direction (gradient fallback)** — when no face is detected, a Sobel orientation histogram (8 bins × 45°) finds the dominant gradient direction across the full luma frame, implying the light source direction from the complementary edge.
+
+3. **Per-frame signals averaged** across all sampled frames (numeric: mean; boolean: majority vote; string: most-common label).
+
+| Signal | Derivation | Capture lesson | Editing fix |
+|---|---|---|---|
+| Backlit subject | face_brightness / frame_brightness < 0.75 | Move away from bright BG; add fill | HDR wheels + Power Window on face |
+| Overhead lighting | top-third/bottom-third face luma > 1.45 | Lower key to eye level (45°); add under-fill | Eye-shadow Power Window lift |
+| Harsh side lighting | left/right face half ratio > 3.0 or < 0.33 | Reflector on shadow side; target 2:1–4:1 | Power Window + Shadow lift + NR |
+| Flat lighting | 0.71 < lighting_ratio < 1.4 | Add directional key at 30–45°; 3-point setup | S-curve + vignette |
+| No catch lights | No bright spot >0.9 in eye regions | Light at face/camera level | Neural Engine face relight (Studio) |
+| No rim separation | rim separation < 0.07 | Add rim light behind subject at 45° | Vignette + BG darkening |
+| Poor rule of thirds | Face centre within 15% of frame centre | Eyes on upper-third horizontal line | Reframe in Resolve Inspector |
+| Excessive headroom | Space above face > 33% of frame height | Tilt camera down | Inspector → zoom + position shift |
+| Insufficient headroom | Space above face < 5% of frame height | Tilt camera up | 4K → 1080p reframe only |
+| Subject too small | Face bbox area < 2.5% of frame | Move closer (physical not digital zoom) | Inspector zoom (quality loss) |
+| Head tilt | Head angle > 12° from horizontal | Level camera; ask subject chin-parallel | Inspector rotation + crop |
+| Busy background | Edge energy outside face > 2.5× inside | Wider aperture; subject further from BG | Magic Mask BG blur |
+
+Rules live in `scripts/scene_rules.py`. Scene analysis can be skipped with `--no-scene`.
+
+**Professional checklist** (always shown, independent of detection):
+
+| Category | Tip |
+|---|---|
+| Posture | Angle body 30–45° to camera; lean slightly forward from hips |
+| Posture | Push chin forward and down; camera at eye level or slightly above |
+| Expression | Breathe-and-relax before rolling; capture candid moments between takes |
+| Expression | Look into the lens (not the monitor) — tape a dot beside the lens as a focal point |
+| Lighting | Assess ambient light direction first; work with it before adding artificial sources |
+
+---
+
 **Example output (`advice.md` excerpt):**
 ```markdown
 ## [HIGH] Highlight Clipping
@@ -508,13 +578,30 @@ Camera setting: DJI: ND8 for bright overcast, ND16–ND64 in direct sunlight.
 
 **Editing fix**
 Recovery: *partial — clipped detail is unrecoverable*
-Compress highlights on the tone curve. Adaptive LUT 'white' parameter pulls the highlight range back in.
 Resolve steps:
   - Color page → Log Wheels → Highlight wheel down (–15 to –25)
-  - Or: Curves → Custom → drag top-right anchor down to ~0.85
+
+## Scene & People
+Faces detected: 1 (face-based analysis active)
+Estimated light direction: upper-left
+Key light: from left side, ratio 3.2:1
+
+### [MED] Harsh Side Lighting
+**Measured:** lighting ratio 3.8:1 (threshold 3.0:1)
+
+**Capture lesson**
+Place a reflector or second light on the shadow side. Target a 2:1–4:1 ratio.
+
+**Editing fix**
+Recovery: partial improvement possible
+Power Window around face → Shadow lift in Log wheels. Add Noise Reduction.
+
+### Professional Checklist
+**Shoulder position** — posture
+Ask subjects to angle their body 30–45° to the camera …
 ```
 
-**Test:** `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py`
+**Test:** `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py` (40 synthetic tests — no real footage needed)
 
 ---
 
