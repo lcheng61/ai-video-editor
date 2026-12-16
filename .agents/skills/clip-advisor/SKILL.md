@@ -45,29 +45,63 @@ Optionally outputs `lut/grade.cube` when `--compensate` is passed.
 
 Face detection uses `cv2.FaceDetectorYN` (YuNet, 231 KB model downloaded once to `.cache/models/`).
 
-| Signal | Capture lesson | Editing fix |
-|--------|---------------|-------------|
-| Backlit subject | Move away from bright background; add fill light | HDR wheels + Power Window on face |
-| Overhead lighting | Lower key to eye level (45°); add under-fill | Eye-shadow Power Window lift |
-| Harsh side lighting | Reflector on shadow side; target 2:1–4:1 ratio | Power Window + Shadow lift + NR |
-| Flat lighting | Directional key light at 30–45°; 3-point setup | S-curve + vignette |
-| No catch lights | Light at face/camera level | Neural Engine face relight (Studio) |
-| No rim separation | Add rim light behind subject at 45° | Vignette + BG darkening |
-| Poor rule of thirds | Eyes on upper-third horizontal grid line | Reframe in Resolve Inspector |
-| Excessive headroom | Tilt camera down; subject sinks in frame | Inspector → zoom + position shift |
-| Insufficient headroom | Tilt camera up; head cut off | 4K → 1080p reframe only |
-| Subject too small | Move camera closer; physical not digital zoom | Inspector zoom (quality loss) |
-| Head tilt | Level camera; direct subject chin parallel | Inspector rotation + crop |
-| Busy background | Wider aperture; subject further from BG | Magic Mask BG blur |
+### New signals (December 2026 update)
 
-**Professional checklist** (always shown, non-signal):
+| Signal | How it's measured | What it tells you |
+|--------|------------------|-------------------|
+| `face_luma_cv` | Coefficient of variation (std/mean) of luma within face bbox | Hard vs soft light: high = dramatic hard key; low = soft/diffused |
+| Lighting ratio (improved) | **Median** of left/right face halves (was mean) | Robust to specular highlights on one cheek skewing the ratio |
+| Overhead ratio (improved) | **Median** of top/bottom face thirds (was mean) | Robust to forehead reflections inflating the top-third reading |
+
+### Artistic intent exceptions
+
+The skill distinguishes between **technical problems** and **intentional creative choices**:
+
+| What looks like a problem | May actually be intentional | Do not auto-correct if… |
+|---|---|---|
+| Dark face / backlit | Silhouette, golden-hour portrait | Background is bright by design; shadow is the aesthetic |
+| Colour cast (warm/cool) | Golden hour, neon street, candlelight | The warmth is part of the mood |
+| Crushed shadows | Low-key, night scene, horror | "A night street should not necessarily be brightened" |
+| Centred composition | Formal portrait, symmetrical architecture | Subject placement is deliberate |
+| High side ratio (3:1–4:1) | Rembrandt / loop lighting | Professional portrait pattern — not a problem |
+
+### Lighting ratio thresholds (updated)
+
+Previous versions flagged any ratio > 3:1 as harsh side lighting, incorrectly catching professional Rembrandt (3:1–4:1) and loop (2:1–3:1) lighting. Updated thresholds:
+
+| Ratio | Classification | Skill behaviour |
+|---|---|---|
+| 1:1 – 1.4:1 | Flat / directionless | Flagged (`flat_lighting`) |
+| 2:1 – 4:1 | Loop / Rembrandt — professional | **Not flagged** |
+| 4:1 – 5:1 | Dramatic / cinematic | **Not flagged** |
+| > 5:1 | Extreme / theatrical | Flagged (`harsh_side_lighting`) |
+
+### Scene detection rules
+
+| Rule | Trigger | Capture lesson | Editing fix |
+|------|---------|---------------|-------------|
+| Backlit subject | face < 75% of frame brightness | Add fill or reposition; silhouettes are exceptions | HDR wheels + Power Window on face |
+| Overhead lighting | top-third > 1.45× bottom-third | Lower key to eye level (45°); add under-fill | Eye-shadow Power Window lift |
+| Harsh side lighting | ratio > 5:1 or < 1:5 (extreme only) | Add fill; Rembrandt (3:1–4:1) is intentional | Power Window + Shadow lift + NR |
+| Flat lighting | 0.71 < ratio < 1.4 | Add directional key at 30–45°; 3-point setup | S-curve + vignette |
+| No catch lights | No bright spot >0.9 in eye regions | Light at face/camera level | Neural Engine face relight (Studio) |
+| No rim separation | rim separation < 0.07 | Add rim light behind subject at 45° | Vignette + BG darkening |
+| Poor rule of thirds | Face centre within 15% of frame centre | Eyes on upper-third grid line; symmetry is an exception | Reframe in Resolve Inspector |
+| Excessive headroom | > 33% above head | Tilt camera down | Inspector → zoom + position shift |
+| Insufficient headroom | < 5% above head | Tilt camera up | 4K → 1080p reframe only |
+| Subject too small | face < 2.5% of frame area | Move closer; physical not digital zoom | Inspector zoom (quality loss) |
+| Head tilt | > 12° from horizontal | Level camera; direct subject chin parallel | Inspector rotation + crop |
+| Busy background | BG edge energy > 2.5× face | Wider aperture; subject further from BG | Magic Mask BG blur |
+
+**Professional checklist** (always shown — 6 items):
 - Shoulder position: 30–45° body angle to camera, lean slightly forward
 - Chin projection: chin forward and down, camera at eye level
 - Natural expression: breathe-and-relax before rolling; capture candid moments
 - Eye engagement: look into the lens, not the monitor; tape dot beside lens
 - Ambient light direction: work with existing light before adding artificial sources
+- **Named lighting patterns:** Loop (30–45°, 2:1–3:1), Rembrandt (45°+, 3:1–4:1), Butterfly/clamshell (above-axis, glamour), Split (90°, >5:1 dramatic)
 
-Run `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py` for synthetic checks (38 tests).
+Run `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py` for synthetic checks (41 tests, including `test_rembrandt_ratio_not_flagged`).
 
 > Note: guidance rules live in `scripts/ca_rules.py` and `scripts/scene_rules.py`
 > (named to avoid import collision with the technical-colorist skill's `advisor.py`).

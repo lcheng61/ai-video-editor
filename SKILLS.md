@@ -536,26 +536,52 @@ Rules live in `scripts/ca_rules.py`. LUT parameter hints (`white`, `black`, `blu
 
 2. **Lighting direction (gradient fallback)** — when no face is detected, a Sobel orientation histogram (8 bins × 45°) finds the dominant gradient direction across the full luma frame, implying the light source direction from the complementary edge.
 
-3. **Per-frame signals averaged** across all sampled frames (numeric: mean; boolean: majority vote; string: most-common label).
+3. **Per-frame signals averaged** across all sampled frames (numeric: mean for most; **median** for lighting ratios to resist specular highlights; boolean: majority vote; string: most-common label).
 
-| Signal | Derivation | Capture lesson | Editing fix |
+| Signal | Derivation | What it tells you |
+|---|---|---|
+| `lighting_ratio` | **Median** luma of left half / right half of face bbox | Key-to-fill ratio; median resists a single specular highlight skewing the value |
+| `overhead_ratio` | **Median** luma of top-third / bottom-third of face | Overhead light indicator; median resists forehead reflections |
+| `face_luma_cv` | Std / mean of luma within face bbox | Light quality: high = hard dramatic key; low = soft diffused |
+| `face_brightness` | Mean face luma | Whether subject is properly exposed vs frame |
+| `headroom` | Space above face top / frame height | Composition check |
+| `face_coverage` | Face bbox area / frame area | Subject size / proximity |
+| `head_tilt_deg` | Angle of eye-to-eye line | Camera level / subject posture |
+| `catch_light` | Bright spot >0.9 in eye regions | Whether key light is at face level |
+| `background_busyness` | BG edge energy / face edge energy | Background distraction level |
+
+**Scene detection rules and thresholds:**
+
+| Rule | Trigger | Artistic intent exception | Editing fix |
 |---|---|---|---|
-| Backlit subject | face_brightness / frame_brightness < 0.75 | Move away from bright BG; add fill | HDR wheels + Power Window on face |
-| Overhead lighting | top-third/bottom-third face luma > 1.45 | Lower key to eye level (45°); add under-fill | Eye-shadow Power Window lift |
-| Harsh side lighting | left/right face half ratio > 3.0 or < 0.33 | Reflector on shadow side; target 2:1–4:1 | Power Window + Shadow lift + NR |
-| Flat lighting | 0.71 < lighting_ratio < 1.4 | Add directional key at 30–45°; 3-point setup | S-curve + vignette |
-| No catch lights | No bright spot >0.9 in eye regions | Light at face/camera level | Neural Engine face relight (Studio) |
-| No rim separation | rim separation < 0.07 | Add rim light behind subject at 45° | Vignette + BG darkening |
-| Poor rule of thirds | Face centre within 15% of frame centre | Eyes on upper-third horizontal line | Reframe in Resolve Inspector |
-| Excessive headroom | Space above face > 33% of frame height | Tilt camera down | Inspector → zoom + position shift |
-| Insufficient headroom | Space above face < 5% of frame height | Tilt camera up | 4K → 1080p reframe only |
-| Subject too small | Face bbox area < 2.5% of frame | Move closer (physical not digital zoom) | Inspector zoom (quality loss) |
-| Head tilt | Head angle > 12° from horizontal | Level camera; ask subject chin-parallel | Inspector rotation + crop |
-| Busy background | Edge energy outside face > 2.5× inside | Wider aperture; subject further from BG | Magic Mask BG blur |
+| Backlit subject | face < 75% of frame brightness | Silhouette / golden-hour portrait: preserve it | HDR wheels + Power Window on face |
+| Overhead lighting | top-third > 1.45× bottom-third | — | Eye-shadow Power Window lift |
+| **Harsh side lighting** | **ratio > 5:1 or < 1:5** | **Rembrandt (3:1–4:1) is intentional — not flagged** | Power Window + Shadow lift + NR |
+| Flat lighting | 0.71 < ratio < 1.4 | — | S-curve + vignette |
+| No catch lights | No bright spot >0.9 in eye regions | — | Neural Engine face relight (Studio) |
+| No rim separation | rim separation < 0.07 | — | Vignette + BG darkening |
+| Poor rule of thirds | Face within 15% of frame centre | Centred/symmetrical framing is intentional | Reframe in Resolve Inspector |
+| Excessive headroom | > 33% above head | — | Inspector → zoom + position shift |
+| Insufficient headroom | < 5% above head | — | 4K → 1080p reframe only |
+| Subject too small | face < 2.5% of frame area | — | Inspector zoom (quality loss) |
+| Head tilt | > 12° from horizontal | — | Inspector rotation + crop |
+| Busy background | BG edge energy > 2.5× face | — | Magic Mask BG blur |
 
-Rules live in `scripts/scene_rules.py`. Scene analysis can be skipped with `--no-scene`.
+**Why the 5:1 harsh threshold (not 3:1):** Professional portrait lighting patterns use ratios the previous 3:1 threshold incorrectly flagged:
 
-**Professional checklist** (always shown, independent of detection):
+| Ratio | Named pattern | Classification |
+|---|---|---|
+| 1:1 – 1.4:1 | Flat / directionless | Flagged as `flat_lighting` |
+| 2:1 – 3:1 | Loop lighting | ✓ Not flagged |
+| 3:1 – 4:1 | Rembrandt lighting | ✓ Not flagged |
+| 4:1 – 5:1 | Dramatic / cinematic | ✓ Not flagged |
+| > 5:1 | Extreme / theatrical | Flagged as `harsh_side_lighting` |
+
+**Technical rule artistic-intent exceptions (`ca_rules.py`):**
+- **Colour cast:** warm/cool casts may be intentional (golden hour, neon, candlelight) — the tool notes this in the editing fix
+- **Shadow crush:** low-key, night scenes, and silhouettes deliberately use crushed blacks — guidance acknowledges this rather than always recommending shadow lift
+
+**Professional checklist** (6 items, always shown):
 
 | Category | Tip |
 |---|---|
@@ -564,44 +590,27 @@ Rules live in `scripts/scene_rules.py`. Scene analysis can be skipped with `--no
 | Expression | Breathe-and-relax before rolling; capture candid moments between takes |
 | Expression | Look into the lens (not the monitor) — tape a dot beside the lens as a focal point |
 | Lighting | Assess ambient light direction first; work with it before adding artificial sources |
+| Lighting | **Named patterns:** Loop (30–45°, 2:1–3:1) · Rembrandt (45°+, 3:1–4:1) · Butterfly/clamshell (above-axis, 1:1–2:1) · Split (90°, >5:1) |
 
 ---
 
 **Example output (`advice.md` excerpt):**
 ```markdown
-## [HIGH] Highlight Clipping
-**Measured:** 11.2% of pixels near white clip
-
-**Capture lesson**
-*Overexposed highlights* — Add a 2–4 stop ND filter or dial EV down –1 to –2 stops.
-Camera setting: DJI: ND8 for bright overcast, ND16–ND64 in direct sunlight.
-
-**Editing fix**
-Recovery: *partial — clipped detail is unrecoverable*
-Resolve steps:
-  - Color page → Log Wheels → Highlight wheel down (–15 to –25)
-
 ## Scene & People
 Faces detected: 1 (face-based analysis active)
 Estimated light direction: upper-left
 Key light: from left side, ratio 3.2:1
+Face exposure vs frame: 72%
 
-### [MED] Harsh Side Lighting
-**Measured:** lighting ratio 3.8:1 (threshold 3.0:1)
-
-**Capture lesson**
-Place a reflector or second light on the shadow side. Target a 2:1–4:1 ratio.
-
-**Editing fix**
-Recovery: partial improvement possible
-Power Window around face → Shadow lift in Log wheels. Add Noise Reduction.
+No significant scene issues detected.
+  ↑ 3.2:1 is Rembrandt/loop range — correctly NOT flagged as harsh
 
 ### Professional Checklist
-**Shoulder position** — posture
-Ask subjects to angle their body 30–45° to the camera …
+**Named lighting patterns** — lighting
+Loop (30–45°, 2:1–3:1) · Rembrandt (45°+, 3:1–4:1) · Butterfly (above-axis) · Split (90°, >5:1)
 ```
 
-**Test:** `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py` (40 synthetic tests — no real footage needed)
+**Test:** `python3 .agents/skills/clip-advisor/scripts/test_clip_advisor.py` (41 tests — includes `test_rembrandt_ratio_not_flagged`)
 
 ---
 
