@@ -110,3 +110,14 @@ From the repository root on Apple Silicon after setup, use the dedicated install
 ```
 
 Each command verifies pinned SHA-256 hashes and runs a local identity comparison. Replace --install with --check for offline verification. Reuse matching local weights. On checksum errors preserve the existing folder and report the conflicting file. Do not fetch a dataset. Installation is separate from routine validation. Use --models vadb qwen with the paired cinematic command once installed. See [setup and limitations](../../../docs/cinematic-models.md#optional-models).
+
+## Phase 14 and 15 checks
+
+Use the [evaluation guide](../../../docs/evaluator-comparison.md) for paired local cinematic reports and optional independent human labels. Keep each recording session together. Never manufacture votes or use fusion to approve a grade.
+
+```sh
+.venv/bin/python3 -m quality_engine.tournament reports/pairs.json --out reports/comparison-01.json
+.venv/bin/python3 -m quality_engine.regression --out reports/controls-01.json
+```
+
+The second command runs six local controls. Add closed-loop output directories before --out to check their recorded evidence and LUT hashes. A failed audit exits nonzero. A passing run grants no export permission. Both commands use the existing project environment, write fresh JSON and require no model downloads.

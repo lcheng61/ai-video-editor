@@ -32,3 +32,5 @@ Run `.venv/bin/python3 -m color_engine.cli adaptive-lut clip.mp4 --look Original
 Test with `.venv/bin/python3 -m unittest discover -s tests -p validator_checks.py -k ClosedLoopChecks`.
 
 For a five-way blind comparison on separate calibration and evaluation sets, run `.venv/bin/python3 -m color_engine.study prepare --help`. This uses video-quality-validator measurements independently of optimizer losses. The study compares in-memory grades and never updates optimization settings or approves exports. Follow the README preference workflow. Only the human reviewer may supply real votes.
+
+For a saved closed-loop grade, run `.venv/bin/python3 -m quality_engine.regression reports/grade-folder --out reports/loop-audit.json` with the directory containing validation_decision.json. Inspect any failures before using the LUT. Phase 14 preference comparisons are separate from retry inputs. See [the evaluation guide](../../../docs/evaluator-comparison.md).

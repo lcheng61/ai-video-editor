@@ -33,3 +33,7 @@ Follow [the benchmark protocol](docs/CINEMATIC_BENCHMARK.md). Each stage preserv
 ## Phase 11–13 implementation status
 
 The [paired comparison command](docs/cinematic-models.md) now records decoded partitions, motion and appearance observations. Phase 11 has passed synthetic and two real-file identity checks. Cross-run optimizer partition provenance and semantic depth remain open. Phases 12 and 13 have isolated adapters and contract tests. Both VADB and Qwen3-VL-4B have explicit installers and passed trained synthetic checks on the Mac. Both still need independent validation and held-out preference tests. Keep the outputs advisory.
+
+## Phase 14–15 status
+
+The [paired tournament and loop regression commands](docs/evaluator-comparison.md) are implemented. The tournament supports descriptive replay and a separate locked calibration experiment. Real session-disjoint labels remain outstanding. No fusion policy is deployed. Six deterministic loop controls and a saved DJI audit passed. The loop checks requested sample separation and bounds retries. Independently tracing actual decoded frame identities through every optimizer seek remains outstanding.

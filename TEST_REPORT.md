@@ -178,3 +178,13 @@ A sequential offline run reproduced the exact VADB scores and Qwen chose the ori
 Both installer commands reused existing environments and verified real checkpoints. The Qwen release configuration and tokenizer files matched the recorded hashes, and the weights matched the published LFS SHA-256. Synthetic installer tests cover staging, reuse, checksum failure and preservation of preexisting files. Fresh dependency installation and a second full Qwen download were not exercised.
 
 Full verification passed with the macOS 26.5 SDK, including 70 validator tests.
+
+## Phase 14 paired evaluation and Phase 15 regression
+
+The standalone validator ran 75 tests in 39.174 seconds. Full verify.sh with SDK 26.5 passed including 75 validator tests in 53.052 seconds. Clip-advisor passed 41 standalone checks with model downloads disabled.
+
+- Replayed one local two-judge report for the synthetic washed-out comparison. Both chose the original. Human agreement and fusion were unavailable. A temporary simulated four-session calibration and six-session evaluation CLI check produced a paired advantage interval of [0, 0] and retained the baseline. These are contract tests only. No real preference labels were supplied.
+- Six deterministic feedback controls passed. Only the corrected retry was selected. Final veto, clipping, missing numerical evidence, unchanged output and repetition produced no selected grade. Tests cover missing positive gain, leakage, changed calibration, changed model provenance and overlap in saved decisions.
+- Audited reports/loop-teal-0352, a five-attempt local DJI report. No audit inconsistencies were found. HUMAN_REVIEW_REQUIRED remains unchanged. The end-to-end synthetic grade test checked an accepted cube and detected deliberately overlapping timestamps. These checks establish report consistency and bounded behavior on fixtures. They cannot establish real-world acceptance accuracy.
+
+Reproduce with [the guide](docs/evaluator-comparison.md). Only the synthetic controls and tests are available without locally generated reports.

@@ -1,6 +1,7 @@
 """Opt-in bounded orchestration between grading and the independent validator."""
 
 import json
+import math
 import resource
 import sys
 from pathlib import Path
@@ -52,8 +53,19 @@ def adjust(mode, settings, failures, parameters):
     return dict(settings, bounds=bounds, weights=weights)
 
 
+def valid_gain(row):
+    value = row.get("gain")
+    return (
+        type(value) in (int, float)
+        and math.isfinite(value)
+        and value >= acceptance.POLICY["minimum_gain"]
+    )
+
+
 def search(propose, final, mode, settings, limit, deadline):
     """Rank using validation only. Never retry after touching final test data."""
+    if not 1 <= limit <= 5:
+        raise ValueError("Use one to five attempts")
     history = []
     best = None
     stop = "Attempt limit reached"
@@ -63,6 +75,17 @@ def search(propose, final, mode, settings, limit, deadline):
             stop = "Retry budget exhausted"
             break
         proposal = propose(index, settings)
+        if (
+            proposal["status"] in PASS and not valid_gain(proposal)
+        ) or "invalid_evidence" in proposal.get("failures", []):
+            return dict(
+                status="HUMAN_REVIEW_REQUIRED",
+                reason="Invalid selection gain. Retain original look.",
+                attempts=history,
+                selected=None,
+                final=None,
+                stop="Invalid selection gain",
+            )
         history.append(proposal)
         if proposal["status"] in PASS:
             if best is None or proposal["gain"] > best["gain"]:
@@ -107,6 +130,12 @@ def search(propose, final, mode, settings, limit, deadline):
             result, status=status, reason=stop.rstrip(".") + ". Retain original look."
         )
     test = final(best)
+    if test["status"] in PASS and not valid_gain(test):
+        test = dict(
+            status="HUMAN_REVIEW_REQUIRED",
+            reason="Invalid final gain",
+            failures=["invalid_evidence"],
+        )
     result.update(final=test, finalist=best["index"])
     if test["status"] not in PASS:
         return dict(
@@ -144,6 +173,16 @@ def run(path, folder, pipe, train, hold, data, provenance, args):
     used = [r["time"] for r in data["frames"]]
     limits = json.loads((SKILL / "configs/artistic.json").read_text())
     validation, test = split(m, used) if not failure else ([], [])
+    if not failure:
+        partitions = [used, validation, test]
+        if any(len(set(group)) != len(group) for group in partitions) or any(
+            abs(x - y) * m["fps"] <= 1.5
+            for i, left in enumerate(partitions)
+            for right in partitions[i + 1 :]
+            for x in left
+            for y in right
+        ):
+            failure = ("HUMAN_REVIEW_REQUIRED", "Overlapping sample times")
     details = dict(
         source=str(path),
         original_lut_sha256=pipe.look.digest,

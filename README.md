@@ -332,6 +332,16 @@ open reports/three-local/review.html
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
 
+## Compare evaluators and audit retries (Phases 14–15)
+
+Use the [paired evaluation guide](docs/evaluator-comparison.md) to build a session manifest from cinematic reports, compare VADB and Qwen, and optionally evaluate a frozen combination against independent preferences. Run the retry controls immediately after setup without any footage or weights.
+
+```sh
+.venv/bin/python3 -m quality_engine.regression --out reports/controls-15.json
+```
+
+Add existing closed-loop grade folders before `--out` to audit their decisions. A passing audit grants no export permission.
+
 ## Cinematic motion comparison (Phases 11–13)
 
 Compare two local videos with the same edit. Use these explicit overrides only for verified Rec.709 inputs.

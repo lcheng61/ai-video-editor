@@ -955,7 +955,7 @@ class ClosedLoopChecks(unittest.TestCase):
 
         def final(best):
             calls.append(best["index"])
-            return dict(status=test, reason="fixture")
+            return dict(status=test, reason="fixture", gain=0.02)
 
         r = search(propose, final, "faithful", {}, limit, float("inf"))
         return r, calls
@@ -989,7 +989,7 @@ class ClosedLoopChecks(unittest.TestCase):
                     index=index, status="ACCEPT_WITH_WARNINGS", gain=0.02, sha256="abc"
                 )
 
-            final = Mock(return_value=dict(status="ACCEPT"))
+            final = Mock(return_value=dict(status="ACCEPT", gain=0.02))
             result = search(propose, final, "faithful", {}, 5, 10)
         self.assertEqual(result["stop"], "Retry budget exhausted")
         self.assertEqual(len(result["attempts"]), 1)
@@ -1076,6 +1076,12 @@ class ClosedLoopChecks(unittest.TestCase):
             self.assertEqual(r["status"], "ACCEPT")
             self.assertEqual(r["output_sha256"], sha(out / "grade.cube"))
             self.assertEqual(len(r["final"]["frames"]), 6)
+            from quality_engine.regression import audit
+
+            self.assertEqual(audit(out)["issues"], [])
+            r["samples"]["final"][0] = r["samples"]["validation"][0]
+            (out / "validation_decision.json").write_text(json.dumps(r))
+            self.assertIn("sample overlap", audit(out)["issues"])
             original = grade("reference", "--adaptation", "original")
             fallback = grade("fallback", "--closed-loop", "--samples", "1")
             self.assertEqual(sha(original / "grade.cube"), sha(fallback / "grade.cube"))
@@ -1651,6 +1657,85 @@ class JudgeInstallerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 weights(target, {"bad": ("https://example.invalid", "0" * 64)})
             self.assertFalse(target.exists())
+
+
+class TournamentChecks(unittest.TestCase):
+    def fixture(self, index, choice):
+        return dict(
+            session=str(index),
+            files=[str(index) + "a", str(index) + "b"],
+            label=choice,
+            votes=dict(vadb=choice, qwen=choice),
+            delta=1 if choice == "candidate" else -1,
+        )
+
+    def test_freeze_and_leakage(self):
+        from quality_engine.tournament import freeze, evaluate
+
+        rows = [self.fixture(i, ["candidate", "original"][i % 2]) for i in range(10)]
+        lock = freeze(rows[:3], {})
+        result = evaluate(rows[3:], {}, lock)
+        self.assertEqual(result["preference"]["accuracy"]["fusion"], 1)
+        self.assertEqual(result["gain_over_best95"], [0, 0])
+        self.assertEqual(result["fusion"], "keep baseline")
+        with self.assertRaises(ValueError):
+            evaluate(rows, {}, lock)
+        with self.assertRaises(ValueError):
+            evaluate(rows[3:], {"qwen": "different"}, lock)
+        rows[3]["files"][0] = rows[0]["files"][0]
+        with self.assertRaises(ValueError):
+            evaluate(rows[3:], {}, lock)
+        lock["lock"]["weights"][0] = 100
+        with self.assertRaises(ValueError):
+            evaluate(rows[4:], {}, lock)
+
+    def test_missing(self):
+        from quality_engine.tournament import evaluate, freeze
+
+        r = self.fixture(1, "original")
+        r["label"] = None
+        self.assertIsNone(evaluate([r], {})["preference"])
+        r["votes"]["qwen"] = None
+        self.assertIsNone(evaluate([r], {})["agreement"])
+        with self.assertRaises(ValueError):
+            freeze([r], {})
+
+    def test_loop_controls(self):
+        from quality_engine.regression import controls
+
+        cases = controls()
+        self.assertEqual(len(cases), 6)
+        self.assertTrue(all(c["passed"] for c in cases), cases)
+
+    def test_invalid_final(self):
+        from color_engine.loop import search
+
+        result = search(
+            lambda i, s: dict(index=i, status="ACCEPT", gain=0.01),
+            lambda b: dict(status="ACCEPT", gain=float("nan")),
+            "balanced",
+            {},
+            2,
+            float("inf"),
+        )
+        self.assertIsNone(result["selected"])
+        self.assertEqual(result["status"], "HUMAN_REVIEW_REQUIRED")
+        json.dumps(result, allow_nan=False)
+
+    def test_invalid_gain(self):
+        from color_engine.loop import search
+
+        for value in (float("nan"), float("inf"), 0):
+            r = search(
+                lambda i, s: dict(status="ACCEPT", gain=value),
+                None,
+                "balanced",
+                {},
+                1,
+                float("inf"),
+            )
+            self.assertIsNone(r["selected"])
+            self.assertEqual(r["status"], "HUMAN_REVIEW_REQUIRED")
 
 
 class CinematicTests(unittest.TestCase):
