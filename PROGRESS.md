@@ -201,3 +201,7 @@ Quoted the clip-advisor description so skill metadata passes YAML validation. Di
 ## Phase 14 and 15
 
 Added session-aware VADB and Qwen paired comparisons, a checksum-locked optional calibration experiment, and confidence intervals against retaining the original and the individual judges. Added deterministic feedback controls, saved decision audits and stricter runtime checks on gains, sample separation and retries. Updated both skills and the README. Full verification and 75 standalone validator tests passed. Human calibration is pending. No new dependencies, model downloads, automatic approvals or changes to optimizer weights.
+
+## Professional grade review walkthrough
+
+Added a README workflow covering matched Resolve renders, judge coverage, independent preferences, retry audits and matched-master delivery checks. Verified the command flow using synthetic Rec.709 footage, a saved two-judge report and a previous DJI decision. Both the synthetic grade and the DJI report passed the audit while retaining HUMAN_REVIEW_REQUIRED. No new models or media were added.

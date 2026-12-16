@@ -4,6 +4,8 @@ Inspect, screen, trim and color-grade DJI footage locally on an Apple Silicon Ma
 
 **Start with [Video Inspector](.agents/skills/video-inspector/README.md)** to check what the camera recorded. Use [Video Quality](.agents/skills/video-quality/README.md) to find moments worth reviewing before you cut.
 
+For finishing and delivery, follow the [professional grade review walkthrough](#professional-grade-review) to compare looks, audit grading decisions and check the final export.
+
 For the full skill reference — goals, commands, examples, benchmarks and extension guide — see **[SKILLS.md](SKILLS.md)**.
 
 Read [Algorithms and methodology](ALGORITHMS_AND_METHODOLOGY.md) for the color pipeline, all ten optimization losses, independent validation rules and blind preference study. The [test report](TEST_REPORT.md) records measured results and limitations.
@@ -332,15 +334,112 @@ open reports/three-local/review.html
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
 
-## Compare evaluators and audit retries (Phases 14–15)
+## Professional grade review
 
-Use the [paired evaluation guide](docs/evaluator-comparison.md) to build a session manifest from cinematic reports, compare VADB and Qwen, and optionally evaluate a frozen combination against independent preferences. Run the retry controls immediately after setup without any footage or weights.
+Use this workflow to decide whether to keep a proposed grade, identify shots for review and document the decision for the finishing team. **Phase 14** compares two rendered versions of the same edit. **Phase 15** checks how the adaptive LUT was selected. You can run either independently.
+
+Run `./setup.sh` once, then work from the repository root in one Terminal session. Keep reports local. Each run gets its own folder so earlier reviews remain reproducible.
 
 ```sh
-.venv/bin/python3 -m quality_engine.regression --out reports/controls-15.json
+source .venv/bin/activate
+mkdir -p reports
+review=$(mktemp -d reports/review-XXXXXX)
+echo "$review"
 ```
 
-Add existing closed-loop grade folders before `--out` to audit their decisions. A passing audit grants no export permission.
+For a quick system check without footage or model weights, run the six retry controls.
+
+```sh
+python3 -m quality_engine.regression --out "$review/controls.json"
+cat "$review/controls.json"
+```
+
+Expect `passed` to be true. Some cases deliberately end in rejection. A successful test means the loop handled those cases correctly.
+
+### 1. Prepare the comparison in Resolve
+
+For example, a colorist wants to open up shadow detail on a night street while preserving warm practical lights. Render two versions of the same shot from the same timeline range.
+
+| File | What to render |
+|---|---|
+| `original.mov` | The approved reference look or original professional LUT |
+| `candidate.mov` | The proposed adaptation of that look |
+
+Keep the cut, first and last frames, resolution, frame rate, data levels, output transform and render settings identical. Disable overlays and burn-ins. Check whether each LUT already contains the camera conversion. Apply that conversion once. The example assumes both renders are confirmed Rec.709 SDR. For camera originals, see [profile selection and supported inputs](docs/cinematic-models.md#compare-two-local-files).
+
+### 2. Compare the two grades locally
+
+[Install the optional judges](#install-optional-cinematic-judges) once for the artistic comparison. To run only the motion and display measurements, omit the `--models` line. Missing opinions will appear as unavailable in Phase 14.
+
+```sh
+original="$HOME/Movies/original.mov"
+candidate="$HOME/Movies/candidate.mov"
+python3 -m quality_engine.cinematic "$original" "$candidate" \\
+  --same-edit --profile rec709 --candidate-profile rec709 \\
+  --models vadb qwen \\
+  --intent "Preserve warm practical lights and the darkness of the street" \\
+  --out "$review/street-01"
+```
+
+Open `street-01/cinematic.json` inside the review folder. Start with `temporal.candidate.events` and compare each flagged interval with the original at the same timestamp. Times are seconds from the clip start. Inspect noise, halos and banding at 100% in Resolve. Check the waveform for crushed shadows and the vectorscope for unwanted color shifts.
+
+The default comparison needs at least 72 frames for three separate 24-frame windows. For shorter shots with at least 36 frames, add `--frames 12`. A detected cut across the final window makes both model judgments unavailable. Choose a continuous shot for a new run. Both judges see only the final window. Qwen compares three sampled images per side in both presentation orders.
+
+### 3. Summarize evaluator agreement in Phase 14
+
+Create a local manifest. Paths in this JSON are relative to the manifest file. For additional shots, repeat step 2 with new output folders and add one entry per pair. Assign the same session ID to related takes, trims and re-encodes. Keep the model versions, prompt and sampling settings fixed.
+
+```sh
+cat > "$review/pairs.json" <<'JSON'
+[
+  {"session":"night-walk-01","report":"street-01/cinematic.json"}
+]
+JSON
+python3 -m quality_engine.tournament "$review/pairs.json" --out "$review/comparison.json"
+cat "$review/comparison.json"
+```
+
+| Finding | How to use it |
+|---|---|
+| `coverage` and `decisive_pairs` | Check the denominator first. Ties, abstentions and missing scores are excluded from agreement. |
+| Positive `observations[].delta` | VADB rated the candidate higher overall. The value is a score difference, not a percentage. |
+| Qwen abstains or the judges disagree | Review the paired shot at normal speed, then inspect the flagged frames. Check whether the intended look explains the difference. |
+| `agreement` is 1.0 on one pair | The two judges chose the same side once. Either side could have won. Read `observations[].votes`. |
+| `preference` is null | No usable independent human labels were available. Leave this field unscored. |
+
+For a formal preference study, collect blind human choices **before viewing the model results**. Use [the calibration and evaluation procedure](docs/evaluator-comparison.md#optional-calibration-and-locked-evaluation) to freeze weights and test them on separate recording sessions. The combined recommendation remains advisory.
+
+### 4. Audit the adaptive LUT in Phase 15
+
+If the grade came from the closed loop, point the audit at the folder containing `validation_decision.json` and `grade.cube`. If you already have that folder, skip generation and set `grade_dir` to its path. The following example requires a compatible installed look and a source with a recognized recording profile. For a confirmed Rec.709 source without a profile tag, add `--profile rec709`. Keep automatic detection for DJI Log originals.
+
+```sh
+grade_dir="$review/grade-01"
+python3 -m color_engine.cli adaptive-lut "$HOME/Movies/source.MP4" \\
+  --look Original/teal-orange.cube --closed-loop \\
+  --max-attempts 5 --budget-seconds 300 --out "$grade_dir"
+```
+
+```sh
+python3 -m quality_engine.regression "$grade_dir" --out "$review/audit.json"
+cat "$review/audit.json"
+```
+
+For a batch, supply multiple grade directories before `--out`. The time budget limits when retries can start. It does not interrupt an attempt already running.
+
+**Read the audit and grade decisions separately.** A passing audit with `HUMAN_REVIEW_REQUIRED` means the decision record was consistent and a colorist still needs to review the shot. For `REJECT`, keep the original look. For `ACCEPT_WITH_WARNINGS`, inspect each warning before using the LUT. If the audit exits nonzero, inspect `audits[].issues` and the failed controls before relying on the result. Recorded sample times alone cannot prove which frames the decoder returned.
+
+### 5. Check delivery separately
+
+After choosing a look, compare the final export with a high-quality master of the **same grade and edit**. The two creative alternatives in step 1 are unsuitable for compression scoring.
+
+```sh
+python3 -m quality_engine validate-export "$HOME/Movies/final.mp4" \\
+  --reference "$HOME/Movies/graded-master.mov" --same-grade \\
+  --profile rec709 --candidate-profile rec709 --out "$review/delivery"
+```
+
+Review `delivery/quality_report.md` and `delivery/encoding_quality.json`. Keep the report folder with the project, record the chosen version and unresolved timestamps, and leave final approval to the responsible editor.
 
 ## Cinematic motion comparison (Phases 11–13)
 
