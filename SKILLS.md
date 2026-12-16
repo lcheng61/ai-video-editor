@@ -4,6 +4,190 @@ A complete reference for the 16 skills in this repository. Each skill is a self-
 
 ---
 
+## Who this is for
+
+| Professional | Common problem | Skill that solves it |
+|---|---|---|
+| **DJI drone pilot / outdoor educator** | Subjects backlit by sky; overhead sun creates raccoon-eye shadows; handheld shots shake | `clip-advisor` → capture lessons + stabilisation fix |
+| **YouTube educator / vlogger** | Flat indoor lighting; no catch lights; colour cast from mixed sources; subject drifts off-thirds | `clip-advisor` → lighting and composition guidance |
+| **Documentary / event videographer** | 10–50 clips to triage before opening Resolve; need to know which are salvageable | `skill-quality` + `skill-inspect` → timestamps of problem moments |
+| **Colorist / DIT** | Batch-evaluate clips; build a custom LUT matched to the camera profile; validate that a grade doesn't clip | `skill-grade` + `skill-adaptive-lut` + `skill-validate` |
+| **Editor** | Quickly trim bad handles from every clip; find the best takes by quality score | `skill-trim` + `skill-quality` |
+| **Filmmaker reviewing rushes** | Which clips have intentional low-key / golden-hour warmth vs actual problems? | `clip-advisor` with artistic-intent exceptions |
+
+**Key design principle:** the tools separate _technical problems_ (clipping, banding, shake) from _intentional creative choices_ (Rembrandt lighting, silhouettes, golden-hour colour cast) — so you get warnings about things that actually need fixing, not about choices you made deliberately.
+
+---
+
+## Professional scenario walkthroughs
+
+### Scenario 1 — Outdoor lesson, subject backlit by bright sky
+
+**Situation:** You shot a 20-minute instructional video outdoors. The sky behind the subject looks beautiful but the face is dark and muddy. You have 8 clips.
+
+```sh
+# Triage all clips first (2 minutes)
+skill-quality ./footage --out reports/triage --mode professional
+
+# Deep-dive the worst clip
+skill-clip-advisor ./footage/lesson_03.MOV --out reports/lesson_03
+
+cat reports/lesson_03/advice.md
+```
+
+**What the advisor tells you:**
+
+```
+[HIGH] Backlit Subject
+Measured: Face is 0.31 vs frame mean 0.58 (53% of frame brightness)
+
+Capture lesson
+Backlit subject — face in shadow.
+Move the subject away from the window or bright background, OR reposition
+the camera so the light falls on the face from the front or 45°.
+Exception: a deliberate silhouette is a creative choice — do not add fill
+if the shadow is the intended aesthetic.
+Camera setting: DJI: Lock AE on the subject's face (tap face on screen),
+then add EV +1 to +1.7 to lift the face.
+
+Editing fix  (recovery: partial — severe backlight causes flat, noisy shadows)
+- Color page → HDR wheels → Shadow +20 to +35, keeping Highlight anchored
+- Draw a Power Window around the face → apply Shadow/Lift boost only to that node
+- Noise Reduction on the face node: lifted shadows will show grain
+- If backlight creates a rim: use it aesthetically and grade the face separately
+```
+
+**Benefit:** In under 2 minutes you know exactly which clips are salvageable in grade and which need a reshoot. The capture lesson tells you to lock AE on the face before the next take — something you can action immediately on set.
+
+---
+
+### Scenario 2 — Indoor talking-head, flat and lifeless
+
+**Situation:** You recorded a tutorial indoors with a ring light at camera level. It looks flat — the face has no dimension and the eyes look dull.
+
+```sh
+skill-clip-advisor ./footage/tutorial_intro.MOV --out reports/intro --samples 12
+```
+
+**What the advisor tells you:**
+
+```
+[MED] No Catch Lights
+Measured: No catch-light highlight detected in eye regions
+
+Capture lesson
+Eyes look flat and lifeless — position the key light at face height or slightly above.
+The tiny bright reflection in the iris/cornea gives eyes life and depth.
+A ring light or on-axis LED gives a circular catch light; a softbox gives
+a rectangular one — both are professional.
+
+[LOW] Flat Lighting
+Measured: Key:fill ratio ~1.1:1 — lighting is flat and directionless
+
+Capture lesson
+Introduce a directional key light at 30–45° to the side.
+Classic 3-point setup: key at 45° from camera, fill at 2–3 stops dimmer
+on the other side, rim/kicker behind subject for separation.
+
+Editing fix
+Full recovery — flat footage grades easily.
+- Color page → Curves → gentle S-curve (shadows down, highlights up)
+- Effects → Vignette: oval, soft 0.6, strength –0.3 centered on face
+- Contrast node: Contrast 1.1–1.15, Pivot 0.42
+
+Professional Checklist
+Named lighting patterns:
+  Loop (30–45°, 2:1–3:1) — versatile, natural, suits most subjects
+  Rembrandt (45°+, 3:1–4:1) — dramatic, characterful
+  Butterfly/clamshell (above-axis) — glamour, minimises wrinkles
+```
+
+**Benefit:** You learn that moving the ring light 30° to the side (loop position) and adding a small reflector opposite would fix both the flatness and the catch-light problem simultaneously — without buying new equipment.
+
+---
+
+### Scenario 3 — Dramatic interview, Rembrandt lighting intentional
+
+**Situation:** You deliberately lit an interview with a single hard key from 45° to get a Rembrandt triangle. You run the advisor to check for other issues and want to make sure it doesn't tell you to fix the lighting.
+
+```sh
+skill-clip-advisor ./footage/interview_ep2.MOV --out reports/interview_ep2
+```
+
+**What the advisor tells you:**
+
+```
+Faces detected: 1 (face-based analysis active)
+Estimated light direction: upper-left
+Key light: from left side, ratio 3.6:1
+Face exposure vs frame: 81%
+
+No significant scene issues detected.
+  ↑ 3.6:1 is Rembrandt/loop range — correctly NOT flagged as harsh
+
+[LOW] Busy Background
+Measured: Background edge energy 2.9× subject — background competes with subject
+
+Editing fix
+- Color page → Magic Mask (Studio) → Person qualifier → invert selection
+- On inverted (background) node: Blur/Sharpen → Blur Amount 0.3–0.6
+```
+
+**Benefit:** The tool correctly identifies the Rembrandt ratio (3.6:1) as intentional professional lighting and says nothing about it — it only flags the busy background, which _is_ a real problem. Previous threshold (3:1) would have incorrectly warned about the lighting too.
+
+---
+
+### Scenario 4 — Golden-hour drone footage, warm cast is intentional
+
+**Situation:** You shot landscape footage at golden hour. The footage has a warm cast. You want to check technical quality without having the tool tell you to fix the warmth.
+
+```sh
+skill-clip-advisor ./footage/drone_sunset_01.MOV --out reports/sunset --no-scene
+```
+
+**What the advisor tells you:**
+
+```
+[MED] Colour Cast
+Measured: Neutral-axis deviation 0.061 (threshold 0.035)
+
+Capture lesson
+White balance off at capture — use a grey card for custom WB.
+Exception: a warm colour cast may be intentional — golden-hour warmth,
+neon-lit street scenes, candle ambience, and creative warm/cool grades
+should not be neutralised automatically. Evaluate the scene and mood first.
+
+Editing fix  (recovery: full for unintentional casts; skip for intentional ones)
+- Intentional cast: bypass WB correction; grade the cast as part of the creative look
+```
+
+**Benefit:** The tool flags the deviation so you're aware of it but explicitly tells you this may be intentional golden-hour warmth — you decide whether to correct or preserve it. No other tool at this stage of the pipeline surfaces that nuance.
+
+---
+
+### Scenario 5 — Batch triage before a Resolve session
+
+**Situation:** You have 35 clips from a one-day shoot. You need to know which are worth opening in Resolve before spending 3 hours grading.
+
+```sh
+# 1. Scan all clips — takes about 4 minutes for 35 clips
+skill-inspect ./footage --out reports/inspect --suffix _D
+
+# 2. Score quality, find problem timestamps
+skill-quality ./footage --out reports/quality --mode professional
+
+# 3. For the 5 worst clips, get full two-part guidance
+for clip in $(jq -r '.clips | sort_by(.score) | .[0:5] | .[].path' reports/quality/scores.json); do
+  skill-clip-advisor "$clip" --out "reports/advice/$(basename $clip .MOV)"
+done
+```
+
+**What you get:** A prioritised list of which clips need attention and exactly what kind — before you open Resolve. The worst clips get actionable grade instructions; the best can be batch-graded with a single LUT.
+
+**Time saved:** Roughly 20–30 minutes per 10-clip shoot vs manually scrubbing through footage in Resolve to find problems.
+
+---
+
 ## Setup
 
 ```sh

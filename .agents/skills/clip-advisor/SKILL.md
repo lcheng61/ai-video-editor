@@ -14,6 +14,12 @@ Each finding gives:
 - A concrete **capture lesson** for the next shoot (with camera settings)
 - A **DaVinci Resolve step-by-step editing fix** for this clip (with recovery assessment)
 
+**Who benefits:**
+- **Educators and vloggers** shooting solo: immediate feedback on what to fix on set vs in post
+- **DJI drone pilots**: DJI-specific camera settings in every capture lesson
+- **Colorists**: know what's recoverable before opening Resolve
+- **Filmmakers**: artistic intent exceptions mean the tool won't flag deliberate Rembrandt lighting or golden-hour warmth as errors
+
 Run from the checkout root with the activated virtual environment:
 
 ```sh
@@ -26,6 +32,39 @@ Add `--no-scene` to skip face detection (faster for clips with no people).
 
 Outputs `advice.json` and `advice.md` in the report folder.  
 Optionally outputs `lut/grade.cube` when `--compensate` is passed.
+
+## Quick examples
+
+**Outdoor educator, subject backlit by sky:**
+```sh
+skill-clip-advisor lesson_03.MOV --out reports/lesson_03 --samples 10
+# → [HIGH] Backlit Subject: face 53% of frame brightness
+#   Capture: lock AE on face, EV +1.5
+#   Edit: HDR wheels Shadow +25, Power Window on face, NR after
+```
+
+**Indoor vlog, ring light at camera axis (flat, no catch lights):**
+```sh
+skill-clip-advisor vlog_ep7.MOV --out reports/vlog_ep7
+# → [MED] No Catch Lights + [LOW] Flat Lighting
+#   Capture: move light 30° to side (loop position) + add reflector opposite
+#   Edit: S-curve contrast + vignette (full recovery)
+```
+
+**Dramatic interview, deliberate Rembrandt lighting (3.6:1):**
+```sh
+skill-clip-advisor interview.MOV --out reports/interview
+# → No lighting warnings — 3.6:1 is correctly identified as professional range
+# → [LOW] Busy Background (actual problem found)
+#   Edit: Magic Mask BG blur in Resolve Studio
+```
+
+**Golden-hour drone footage (warm cast is intentional):**
+```sh
+skill-clip-advisor sunset_drone.MOV --out reports/sunset --no-scene
+# → [MED] Colour Cast — but guidance explicitly notes this may be intentional
+#   Edit: "bypass WB correction; grade the cast as part of the creative look"
+```
 
 ## Technical Signals
 
