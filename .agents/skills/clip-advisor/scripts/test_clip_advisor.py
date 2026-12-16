@@ -274,14 +274,24 @@ class SceneRulesUnit(unittest.TestCase):
         self.assertIn("overhead_lighting", ids)
 
     def test_harsh_side_lighting_high_ratio(self):
+        # Threshold raised to 5:1 — Rembrandt/loop (3:1–4:1) is intentional; only >5:1 triggers
         s = self._clean()
-        s["lighting_ratio"] = 4.0
+        s["lighting_ratio"] = 6.0
         ids = [f["id"] for f in self.assess(s)]
         self.assertIn("harsh_side_lighting", ids)
 
+    def test_rembrandt_ratio_not_flagged(self):
+        # 3:1–4:1 Rembrandt/loop lighting is professional — must NOT trigger harsh_side_lighting
+        for ratio in (3.0, 3.5, 4.0):
+            s = self._clean()
+            s["lighting_ratio"] = ratio
+            ids = [f["id"] for f in self.assess(s)]
+            self.assertNotIn("harsh_side_lighting", ids, f"ratio {ratio}:1 incorrectly flagged")
+
     def test_harsh_side_lighting_low_ratio(self):
+        # low_ratio threshold is 0.20 (1:5); 0.14 ≈ 1:7 triggers
         s = self._clean()
-        s["lighting_ratio"] = 0.20
+        s["lighting_ratio"] = 0.14
         ids = [f["id"] for f in self.assess(s)]
         self.assertIn("harsh_side_lighting", ids)
 
@@ -354,9 +364,9 @@ class SceneRulesUnit(unittest.TestCase):
         severities = [order[f["severity"]] for f in findings]
         self.assertEqual(severities, sorted(severities))
 
-    def test_pro_checklist_has_five_items(self):
+    def test_pro_checklist_has_six_items(self):
         items = self.pro_checklist()
-        self.assertEqual(len(items), 5)
+        self.assertEqual(len(items), 6)
         for item in items:
             self.assertIn("category", item)
             self.assertIn("tip", item)

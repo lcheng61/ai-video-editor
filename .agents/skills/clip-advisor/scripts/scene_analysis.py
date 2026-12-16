@@ -108,7 +108,7 @@ def _face_signals(rgb: np.ndarray, faces: np.ndarray | None) -> dict:
         return {k: None for k in (
             "face_x", "face_y", "face_w", "face_h", "face_coverage",
             "headroom", "head_tilt_deg", "face_brightness", "frame_brightness",
-            "lighting_ratio", "overhead_ratio", "rim_separation",
+            "lighting_ratio", "overhead_ratio", "face_luma_cv", "rim_separation",
             "catch_light",
         )}
 
@@ -123,7 +123,7 @@ def _face_signals(rgb: np.ndarray, faces: np.ndarray | None) -> dict:
         return {k: None for k in (
             "face_x", "face_y", "face_w", "face_h", "face_coverage",
             "headroom", "head_tilt_deg", "face_brightness", "frame_brightness",
-            "lighting_ratio", "overhead_ratio", "rim_separation",
+            "lighting_ratio", "overhead_ratio", "face_luma_cv", "rim_separation",
             "catch_light",
         )}
 
@@ -148,20 +148,33 @@ def _face_signals(rgb: np.ndarray, faces: np.ndarray | None) -> dict:
     face_brightness = float(face_patch.mean()) if face_patch.size > 0 else None
     frame_brightness = float(gray.mean())
 
-    # Lighting ratio: left-half vs right-half of face region
+    # Lighting ratio: left-half vs right-half of face region.
+    # Use median (not mean) to be robust to specular highlights on one side.
     if fw > 4:
         half = fw // 2
-        left_luma = float(gray[fy:fy + fh, fx:fx + half].mean())
-        right_luma = float(gray[fy:fy + fh, fx + half:fx + fw].mean())
+        left_luma = float(np.median(gray[fy:fy + fh, fx:fx + half]))
+        right_luma = float(np.median(gray[fy:fy + fh, fx + half:fx + fw]))
         lighting_ratio = (left_luma / right_luma) if right_luma > 0.01 else None
     else:
         lighting_ratio = None
 
-    # Overhead ratio: top-third vs bottom-third of face
+    # Overhead ratio: top-third vs bottom-third of face.
+    # Median avoids single-pixel hotspots (foreheads with reflections) skewing the ratio.
     third = max(1, fh // 3)
-    top_luma = float(gray[fy:fy + third, fx:fx + fw].mean()) if third > 0 else None
-    bot_luma = float(gray[fy + 2 * third:fy + fh, fx:fx + fw].mean()) if fh > 2 * third else None
+    top_patch = gray[fy:fy + third, fx:fx + fw]
+    bot_patch = gray[fy + 2 * third:fy + fh, fx:fx + fw]
+    top_luma = float(np.median(top_patch)) if top_patch.size > 0 else None
+    bot_luma = float(np.median(bot_patch)) if bot_patch.size > 0 else None
     overhead_ratio = (top_luma / bot_luma) if (top_luma and bot_luma and bot_luma > 0.01) else None
+
+    # Face luma coefficient of variation: std/mean within the face patch.
+    # High value → hard, directional light (sharp shadow transitions on face).
+    # Low value  → soft, diffused light (even illumination across face).
+    face_luma_cv = None
+    if face_patch.size > 0:
+        face_mean = float(face_patch.mean())
+        if face_mean > 0.01:
+            face_luma_cv = float(face_patch.std()) / face_mean
 
     # Rim separation: average |face_brightness - background| in a border strip
     pad = max(2, fh // 8)
@@ -215,6 +228,7 @@ def _face_signals(rgb: np.ndarray, faces: np.ndarray | None) -> dict:
         "frame_brightness": frame_brightness,
         "lighting_ratio": lighting_ratio,
         "overhead_ratio": overhead_ratio,
+        "face_luma_cv": face_luma_cv,
         "rim_separation": rim_separation,
         "catch_light": catch,
         "background_busyness": background_busyness,
@@ -247,8 +261,8 @@ def analyze(frames: list[np.ndarray], repo_root: Path) -> dict:
     face_signal_keys = [
         "face_x", "face_y", "face_w", "face_h", "face_coverage",
         "headroom", "head_tilt_deg", "face_brightness", "frame_brightness",
-        "lighting_ratio", "overhead_ratio", "rim_separation",
-        "catch_light", "background_busyness",
+        "lighting_ratio", "overhead_ratio", "face_luma_cv",
+        "rim_separation", "catch_light", "background_busyness",
     ]
     grad_signal_keys = [
         "gradient_light_dir", "frame_top_brightness", "frame_bottom_brightness",

@@ -63,11 +63,15 @@ RULES = [
             "action": (
                 "Expose to the right: raise EV +0.5 to +1 until the shadow histogram "
                 "moves away from the left wall. If shooting Log, confirm the Log profile "
-                "is active — a correctly exposed Log file looks deliberately washed out."
+                "is active — a correctly exposed Log file looks deliberately washed out. "
+                "Exception: intentional low-key, silhouette, and night scenes deliberately "
+                "place subjects in shadow — crushed blacks are part of the aesthetic. "
+                "A night street scene or candlelit portrait should not be brightened to satisfy exposure targets."
             ),
             "camera_setting": (
                 "DJI: EV +0.7, or switch to D-Log M for 12-stop latitude. "
-                "Check histogram live: shadows should sit above the left edge."
+                "Check histogram live: shadows should sit above the left edge. "
+                "For intentional low-key: expose for the highlights and let shadows fall."
             ),
         },
         "editing_fix": {
@@ -97,24 +101,31 @@ RULES = [
             "summary": "White balance off at capture",
             "action": (
                 "Use a grey card or white card to set a custom white balance before every setup. "
-                "Avoid mixing daylight and tungsten sources in the same frame."
+                "Avoid mixing daylight and tungsten sources in the same frame. "
+                "Exception: a warm colour cast may be intentional — golden-hour warmth, "
+                "neon-lit street scenes, candle ambience, and creative warm/cool grades "
+                "should not be neutralised automatically. Evaluate the scene and mood first."
             ),
             "camera_setting": (
                 "DJI: Manual WB → point at grey card → press Set. "
-                "Or shoot Log and correct consistently in post if lighting is uniform."
+                "Or shoot Log and correct consistently in post if lighting is uniform. "
+                "For intentional warm/cool looks: shoot in auto WB and lock the cast in grade."
             ),
         },
         "editing_fix": {
-            "recovery": "full for uniform casts",
+            "recovery": "full for unintentional uniform casts; skip for intentional creative casts",
             "technique": (
                 "Adaptive LUT applies a white-balance pre-correction via the neutral-deviation "
-                "offset before optimising the look, so colour cast and grade are handled together."
+                "offset before optimising the look, so colour cast and grade are handled together. "
+                "If the cast is intentional (golden hour, creative warm look), "
+                "reduce the LUT's WB correction weight or bypass the colour-cast node."
             ),
             "lut_param": "blue",
             "resolve_steps": [
                 "Color page → Color Wheels → Temperature/Tint sliders",
                 "Or: Primaries → lift the offset wheel toward the complementary colour",
                 "Mixed-lighting scenes: use a Power Window + qualifier to correct zones separately",
+                "Intentional cast: bypass WB correction; grade the cast as part of the creative look",
             ],
             "limitation": (
                 "Mixed-lighting colour casts (e.g. warm window + cool overhead) "

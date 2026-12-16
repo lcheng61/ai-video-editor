@@ -9,8 +9,12 @@ THRESHOLDS = {
     # Lighting
     "backlit_ratio":        0.75,   # face/frame brightness ratio below this → backlit
     "overhead_ratio":       1.45,   # top/bottom face brightness above this → overhead
-    "side_harsh_high":      3.0,    # lighting_ratio above this → harsh side key
-    "side_harsh_low":       0.33,   # lighting_ratio below this → harsh from other side
+    # Harsh side-lighting: flag ratios beyond 5:1 (cinematic/dramatic) or beyond 6:1 (theatrical).
+    # Rembrandt (3:1–4:1) and loop lighting (2:1–3:1) are intentional professional patterns
+    # and must NOT be flagged. Only ratios that exceed what any intentional pattern would use
+    # (>5:1 extreme, or <1:5 from the other side) indicate a problem. — ref: cinematography doc §4
+    "side_harsh_high":      5.0,    # lighting_ratio above this → extreme; 3:1–4:1 is Rembrandt/loop
+    "side_harsh_low":       0.20,   # lighting_ratio below this → extreme from other side (1:5)
     "flat_ratio_hi":        1.4,    # lighting_ratio range for flat/no-direction lighting
     "flat_ratio_lo":        0.71,
     "rim_low":              0.07,   # rim_separation below → no subject separation
@@ -58,12 +62,15 @@ SCENE_RULES = [
             "action": (
                 "Move the subject away from the window or bright background, "
                 "OR reposition the camera so the light falls on the face from the front or 45°. "
-                "If backlight is intentional for mood, add a fill light or reflector facing the subject."
+                "If backlight is intentional for mood, add a fill light or reflector facing the subject. "
+                "Exception: a deliberate silhouette (e.g. golden-hour landscape, dramatic portrait) "
+                "is a creative choice — do not add fill if the shadow is the intended aesthetic."
             ),
             "camera_setting": (
                 "DJI: Lock AE on the subject's face (tap face on screen) to expose correctly, "
                 "then add EV +1 to +1.7 to lift the face. "
-                "Or switch to manual and set exposure for the face, accepting a blown-out background."
+                "Or switch to manual and set exposure for the face, accepting a blown-out background. "
+                "For intentional backlit silhouette: expose for the background and let the subject go dark."
             ),
         },
         "editing_fix": {
@@ -71,13 +78,15 @@ SCENE_RULES = [
             "technique": (
                 "Lift face region shadows using a Power Window. "
                 "HDR wheels: bring Shadows and Mids up while holding Highlights. "
-                "Cannot recover detail in a fully silhouetted face."
+                "Cannot recover detail in a fully silhouetted face. "
+                "If the silhouette is intentional, preserve it and grade the background colour instead."
             ),
             "resolve_steps": [
                 "Color page → HDR wheels → Shadow +20 to +35, keeping Highlight anchored",
                 "Draw a Power Window around the face → apply Shadow/Lift boost only to that node",
                 "Noise Reduction on the face node: lifted shadows will show grain",
                 "If backlight creates a rim: use it aesthetically and grade the face separately",
+                "Intentional silhouette: skip shadow lift; grade background warmth/saturation instead",
             ],
             "limitation": (
                 "A fully silhouetted face has no recoverable detail. "
@@ -140,18 +149,23 @@ SCENE_RULES = [
                 or s["lighting_ratio"] < THRESHOLDS["side_harsh_low"]
             )
         ),
-        "severity": lambda s: "medium",
+        "severity": lambda s: (
+            "high" if max(s["lighting_ratio"], 1 / s["lighting_ratio"]) > 8.0 else "medium"
+        ),
         "measured": lambda s: (
             f"Key:fill lighting ratio {max(s['lighting_ratio'], 1/s['lighting_ratio']):.1f}:1 "
-            f"(professional portrait target: 2:1–4:1)"
+            f"(flag threshold: 5:1; Rembrandt/dramatic is 3:1–4:1)"
         ),
         "capture_lesson": {
-            "summary": "Harsh side lighting — too little fill on the shadow side",
+            "summary": "Extreme side lighting — ratio exceeds cinematic dramatic range",
             "action": (
-                "Add a reflector or fill light on the shadow side at 45° from the camera axis. "
-                "Target a 2:1–4:1 key-to-fill ratio for portraits: "
-                "2:1 for flat/commercial, 3:1 for natural, 4:1 for dramatic/cinematic. "
-                "Anything beyond 6:1 starts to feel theatrical/horror unless intentional."
+                "Professional lighting ratios by intent: "
+                "2:1 flat/commercial, 3:1 loop/natural, 4:1 Rembrandt/cinematic, "
+                "5:1+ theatrical/horror. "
+                "If the ratio exceeds 5:1 unintentionally, add a reflector or fill light "
+                "on the shadow side at 45° from the camera axis. "
+                "Rembrandt lighting (a small triangle of light under the shadow-side eye) "
+                "is a 3:1–4:1 intentional pattern — do not add fill if that look is the goal."
             ),
             "camera_setting": (
                 "Use a 5-in-1 reflector (silver side for hard fill, white for soft fill) "
@@ -164,13 +178,15 @@ SCENE_RULES = [
             "technique": (
                 "Power Window on the shadow half of the face + Shadow lift. "
                 "Curves node: lift only the dark tones in the shadow window. "
-                "Noise Reduction required after shadow lift on compressed footage."
+                "Noise Reduction required after shadow lift on compressed footage. "
+                "If Rembrandt triangle is intentional, do not correct — grade the lit side only."
             ),
             "resolve_steps": [
                 "Draw a half-frame Power Window on the shadow side of face",
                 "Color page → Lift/Gamma → lift shadows in that window +10 to +18",
                 "Add Noise Reduction node after: Spatial NR Luma 15 to manage grain",
                 "Balance: check that the lit side doesn't look unnatural against the corrected shadow",
+                "Intentional Rembrandt: skip shadow lift; use a Curves node to refine the triangle highlight",
             ],
             "limitation": (
                 "Deep shadows in 8-bit H.264 footage show heavy banding and noise when lifted. "
@@ -335,11 +351,14 @@ SCENE_RULES = [
                 "Position the subject's EYES on the upper-horizontal third line "
                 "(1/3 from the top), and the face centre near a vertical third line. "
                 "For interviews: eyes at upper-third, face toward the 1/3 or 2/3 vertical. "
-                "Dead-centre framing is acceptable for formal symmetrical shots."
+                "Exception: centred/symmetrical framing is an intentional compositional choice "
+                "for formal portraits, symmetrical architecture, and direct-address delivery — "
+                "in those cases the rule-of-thirds is not the goal. Evaluate intent before correcting."
             ),
             "camera_setting": (
                 "DJI: Display Settings → enable Rule of Thirds grid. "
-                "Compose so the subject's eyes hit the upper horizontal grid line."
+                "Compose so the subject's eyes hit the upper horizontal grid line. "
+                "For deliberate symmetry: use the central crosshair instead."
             ),
         },
         "editing_fix": {
@@ -627,6 +646,22 @@ def pro_checklist() -> list[dict]:
                 "Work with it: if window light comes from the left, make that your key side. "
                 "Competing sources (sunlight from one direction + room lights from another) "
                 "create unflattering mixed shadows — block or diffuse one source."
+            ),
+        },
+        {
+            "category": "lighting",
+            "tip": "Named lighting patterns",
+            "advice": (
+                "Classic portrait lighting patterns to intentionally set up — each is professional "
+                "when matched to the subject and mood: "
+                "Loop (key at 30–45° from camera, slightly above eye line, small nose shadow loops down) "
+                "→ versatile, natural, suits most subjects, 2:1–3:1 ratio; "
+                "Rembrandt (key at 45°+, creates a triangle of light under the shadow-side eye) "
+                "→ dramatic, characterful, 3:1–4:1 ratio; "
+                "Butterfly/clamshell (key directly above/in front at camera axis, fill below) "
+                "→ glamour/beauty, minimises wrinkles, 1:1–2:1 ratio; "
+                "Split (key from directly to the side, 90°) "
+                "→ high-drama, often >5:1 ratio, used for mood/mystery."
             ),
         },
     ]
