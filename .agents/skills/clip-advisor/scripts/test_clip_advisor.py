@@ -227,5 +227,195 @@ class AdvisorCLIIntegration(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
 
+class SceneRulesUnit(unittest.TestCase):
+    """Unit tests for scene_rules.py signal → guidance mapping."""
+
+    @classmethod
+    def setUpClass(cls):
+        from scene_rules import assess as scene_assess, pro_checklist
+        cls.assess = staticmethod(scene_assess)
+        cls.pro_checklist = staticmethod(pro_checklist)
+
+    def _clean(self):
+        return dict(
+            faces_detected=1, face_x=0.33, face_y=0.33,
+            face_w=0.3, face_h=0.4, face_coverage=0.12,
+            headroom=0.15, head_tilt_deg=3.0,
+            face_brightness=0.55, frame_brightness=0.50,
+            lighting_ratio=2.5, overhead_ratio=1.1,
+            rim_separation=0.12, catch_light=True,
+            background_busyness=1.2,
+            gradient_light_dir="upper-left",
+            frame_top_brightness=0.5, frame_bottom_brightness=0.45,
+            frame_left_brightness=0.52, frame_right_brightness=0.48,
+        )
+
+    def test_no_findings_on_clean_scene(self):
+        self.assertEqual(self.assess(self._clean()), [])
+
+    def test_backlit_subject_detected(self):
+        s = self._clean()
+        s["face_brightness"] = 0.20
+        s["frame_brightness"] = 0.55
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("backlit_subject", ids)
+
+    def test_backlit_high_severity_when_severe(self):
+        s = self._clean()
+        s["face_brightness"] = 0.10
+        s["frame_brightness"] = 0.55
+        f = next(f for f in self.assess(s) if f["id"] == "backlit_subject")
+        self.assertEqual(f["severity"], "high")
+
+    def test_overhead_lighting_detected(self):
+        s = self._clean()
+        s["overhead_ratio"] = 2.0
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("overhead_lighting", ids)
+
+    def test_harsh_side_lighting_high_ratio(self):
+        s = self._clean()
+        s["lighting_ratio"] = 4.0
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("harsh_side_lighting", ids)
+
+    def test_harsh_side_lighting_low_ratio(self):
+        s = self._clean()
+        s["lighting_ratio"] = 0.20
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("harsh_side_lighting", ids)
+
+    def test_no_catch_lights_detected(self):
+        s = self._clean()
+        s["catch_light"] = False
+        s["face_brightness"] = 0.45
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("no_catch_lights", ids)
+
+    def test_no_catch_lights_suppressed_dark_face(self):
+        s = self._clean()
+        s["catch_light"] = False
+        s["face_brightness"] = 0.10  # too dark to expect catch lights
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertNotIn("no_catch_lights", ids)
+
+    def test_poor_rule_of_thirds_centered_face(self):
+        s = self._clean()
+        s["face_x"] = 0.50
+        s["face_y"] = 0.50
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("poor_rule_of_thirds", ids)
+
+    def test_rule_of_thirds_on_grid(self):
+        s = self._clean()
+        s["face_x"] = 0.33  # on the 1/3 vertical
+        s["face_y"] = 0.33  # on the 1/3 horizontal
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertNotIn("poor_rule_of_thirds", ids)
+
+    def test_excessive_headroom(self):
+        s = self._clean()
+        s["headroom"] = 0.45
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("excessive_headroom", ids)
+
+    def test_insufficient_headroom(self):
+        s = self._clean()
+        s["headroom"] = 0.02
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("insufficient_headroom", ids)
+
+    def test_subject_too_small(self):
+        s = self._clean()
+        s["face_coverage"] = 0.01
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("subject_too_small", ids)
+
+    def test_head_tilt(self):
+        s = self._clean()
+        s["head_tilt_deg"] = 20.0
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("head_tilt", ids)
+
+    def test_busy_background(self):
+        s = self._clean()
+        s["background_busyness"] = 3.5
+        ids = [f["id"] for f in self.assess(s)]
+        self.assertIn("busy_background", ids)
+
+    def test_severity_ordering(self):
+        s = self._clean()
+        s["face_brightness"] = 0.10; s["frame_brightness"] = 0.55
+        s["overhead_ratio"] = 2.0
+        s["catch_light"] = False
+        s["face_x"] = 0.50; s["face_y"] = 0.50
+        findings = self.assess(s)
+        order = {"high": 0, "medium": 1, "low": 2}
+        severities = [order[f["severity"]] for f in findings]
+        self.assertEqual(severities, sorted(severities))
+
+    def test_pro_checklist_has_five_items(self):
+        items = self.pro_checklist()
+        self.assertEqual(len(items), 5)
+        for item in items:
+            self.assertIn("category", item)
+            self.assertIn("tip", item)
+            self.assertIn("advice", item)
+
+    def test_empty_signals_returns_empty(self):
+        self.assertEqual(self.assess({}), [])
+
+    def test_none_signals_do_not_crash(self):
+        s = {k: None for k in (
+            "faces_detected", "face_x", "face_y", "face_coverage",
+            "headroom", "head_tilt_deg", "face_brightness", "frame_brightness",
+            "lighting_ratio", "overhead_ratio", "rim_separation", "catch_light",
+            "background_busyness",
+        )}
+        findings = self.assess(s)
+        self.assertIsInstance(findings, list)
+
+
+class SceneCLIIntegration(unittest.TestCase):
+    """Integration test: verify JSON schema includes scene keys."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.root = Path(cls.temp.name)
+        cls.script = Path(__file__).with_name("run.py")
+        path = cls.root / "schema_check.mp4"
+        _make(str(path), "testsrc2=s=320x180:r=24:d=1")
+        cls.path = path
+
+    def run_advisor(self, suffix="", extra=None):
+        out = self.root / f"schema_out_{suffix or 'default'}"
+        result = subprocess.run(
+            [sys.executable, self.script, str(self.path), "--out", str(out),
+             "--samples", "4"] + (extra or []),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[-400:])
+        return json.loads((out / "advice.json").read_text()), (out / "advice.md").read_text()
+
+    def test_scene_keys_in_report(self):
+        report, md = self.run_advisor("keys")
+        self.assertIn("scene_signals", report)
+        self.assertIn("scene_findings", report)
+        self.assertIn("pro_checklist", report)
+
+    def test_scene_section_in_markdown(self):
+        _, md = self.run_advisor("md")
+        self.assertIn("## Scene & People", md)
+        self.assertIn("Professional Checklist", md)
+
+    def test_no_scene_flag_skips_analysis(self):
+        report, md = self.run_advisor("noscene", ["--no-scene"])
+        # scene_signals should be None when skipped
+        self.assertIsNone(report["scene_signals"])
+        self.assertEqual(report["scene_findings"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

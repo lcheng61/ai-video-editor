@@ -7,3 +7,4 @@ opencolorio>=2.4,<3
 colour-science>=0.4.7,<0.5
 scipy>=1.14,<2
 matplotlib>=3.9,<4
+# mediapipe requires numpy<2; incompatible with this project. Scene analysis uses cv2.FaceDetectorYN instead.

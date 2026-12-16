@@ -98,11 +98,54 @@ def _shake(path, total_frames):
     return float(np.median(displacements)) if displacements else 0.0
 
 
+def _run_scene_analysis(frames):
+    """Run face/scene analysis. Returns (scene_signals, error_note)."""
+    try:
+        from scene_analysis import analyze as scene_analyze
+        from scene_rules import assess as scene_assess, pro_checklist
+        signals = scene_analyze(frames, ROOT)
+        findings = scene_assess(signals)
+        checklist = pro_checklist()
+        return signals, findings, checklist, None
+    except Exception as exc:
+        return {}, [], [], f"scene analysis unavailable: {exc}"
+
+
 # ---------------------------------------------------------------------------
 # Markdown renderer
 # ---------------------------------------------------------------------------
 
-def _markdown(clip_name, meta, signals, findings, capture_summary, editing_summary):
+def _fmt_finding(f, sev_tags):
+    tag = sev_tags.get(f["severity"], "")
+    cl = f["capture_lesson"]
+    ef = f["editing_fix"]
+    lines = [
+        f"### {tag} {f['id'].replace('_', ' ').title()}",
+        f"**Measured:** {f['measured']}",
+        "",
+        "**Capture lesson**",
+        f"*{cl['summary']}* — {cl['action']}",
+    ]
+    if cl.get("camera_setting"):
+        lines.append(f"Camera setting: {cl['camera_setting']}")
+    lines += [
+        "",
+        "**Editing fix**",
+        f"Recovery: *{ef['recovery']}*",
+        ef["technique"],
+    ]
+    if ef.get("resolve_steps"):
+        lines.append("Resolve steps:")
+        for step in ef["resolve_steps"]:
+            lines.append(f"  - {step}")
+    if ef.get("limitation"):
+        lines.append(f"Note: {ef['limitation']}")
+    lines.append("")
+    return lines
+
+
+def _markdown(clip_name, meta, signals, findings, capture_summary, editing_summary,
+               scene_signals, scene_findings, checklist, scene_note):
     SEV = {"high": "[HIGH]", "medium": "[MED]", "low": "[LOW]"}
     lines = [
         f"# Clip Advisor: {clip_name}",
@@ -133,32 +176,72 @@ def _markdown(clip_name, meta, signals, findings, capture_summary, editing_summa
     ]
 
     if not findings:
-        lines.append("No significant issues detected.")
+        lines.append("No significant technical issues detected.")
     else:
-        lines.append("## Findings\n")
+        lines.append("## Technical Findings\n")
         for f in findings:
-            tag = SEV.get(f["severity"], "")
-            cl = f["capture_lesson"]
-            ef = f["editing_fix"]
-            lines += [
-                f"### {tag} {f['id'].replace('_', ' ').title()}",
-                f"**Measured:** {f['measured']}",
-                "",
-                "**Capture lesson**",
-                f"*{cl['summary']}* — {cl['action']}",
-                f"Camera setting: {cl['camera_setting']}",
-                "",
-                "**Editing fix**",
-                f"Recovery: *{ef['recovery']}*",
-                ef["technique"],
-            ]
-            if ef.get("resolve_steps"):
-                lines.append("Resolve steps:")
-                for step in ef["resolve_steps"]:
-                    lines.append(f"  - {step}")
-            if ef.get("limitation"):
-                lines.append(f"Note: {ef['limitation']}")
-            lines.append("")
+            lines.extend(_fmt_finding(f, SEV))
+
+    # Scene & People section
+    lines += ["", "---", "", "## Scene & People", ""]
+
+    if scene_note:
+        lines.append(f"> {scene_note}")
+    elif not scene_signals:
+        lines.append("> No scene signals available.")
+    else:
+        faces = scene_signals.get("faces_detected", 0)
+        lines.append(
+            f"**Faces detected:** {faces} "
+            f"{'(face-based analysis active)' if faces else '(no face detected — gradient-only lighting analysis)'}"
+        )
+
+        # Lighting summary from gradient signals
+        light_dir = scene_signals.get("gradient_light_dir")
+        if light_dir:
+            lines.append(f"**Estimated light direction:** {light_dir}")
+
+        if faces:
+            lr = scene_signals.get("lighting_ratio")
+            if lr is not None:
+                ratio = max(lr, 1 / lr) if lr > 0 else None
+                side = "left" if lr >= 1.0 else "right"
+                if ratio:
+                    lines.append(f"**Key light:** from {side} side, ratio {ratio:.1f}:1")
+            fr = scene_signals.get("face_brightness")
+            fb = scene_signals.get("frame_brightness")
+            if fr is not None and fb is not None and fb > 0.01:
+                lines.append(f"**Face exposure vs frame:** {fr / fb:.0%}")
+            catch = scene_signals.get("catch_light")
+            if catch is not None:
+                lines.append(f"**Catch lights in eyes:** {'yes' if catch else 'no — see findings'}")
+
+        lines.append("")
+
+        if scene_findings:
+            lines.append("### Scene Findings\n")
+            # Group by category for readability
+            cats = ["lighting", "composition", "posture"]
+            cat_labels = {"lighting": "Lighting", "composition": "Composition / Framing", "posture": "Posture"}
+            by_cat: dict[str, list] = {}
+            for f in scene_findings:
+                by_cat.setdefault(f["category"], []).append(f)
+            for cat in cats:
+                if cat in by_cat:
+                    lines.append(f"#### {cat_labels.get(cat, cat.title())}\n")
+                    for f in by_cat[cat]:
+                        lines.extend(_fmt_finding(f, SEV))
+        else:
+            lines.append("No significant scene issues detected.")
+
+        if checklist:
+            lines += ["", "### Professional Checklist (always applies)\n"]
+            for item in checklist:
+                lines += [
+                    f"**{item['tip']}** _{item['category']}_",
+                    item["advice"],
+                    "",
+                ]
 
     return "\n".join(lines)
 
@@ -185,6 +268,7 @@ def main(argv=None):
     p.add_argument("--profile", choices=["auto", "rec709"], default="auto")
     p.add_argument("--library", type=Path, help="LUT library for --compensate")
     p.add_argument("--look", default="natural.cube", help="Base look for --compensate")
+    p.add_argument("--no-scene", action="store_true", help="Skip scene/face analysis")
     args = p.parse_args(argv)
 
     clip = args.clip.resolve()
@@ -211,10 +295,18 @@ def main(argv=None):
     total_frames = meta.get("frame_count") or 0
     signals["shake"] = _shake(clip, total_frames)
 
-    # Guidance
+    # Technical guidance
     findings = assess(signals)
     hints = lut_params(findings)
     capture_summary, editing_summary = summaries(findings)
+
+    # Scene / cinematographic analysis
+    if args.no_scene:
+        scene_signals, scene_findings, checklist, scene_note = {}, [], [], "scene analysis disabled (--no-scene)"
+    else:
+        scene_signals, scene_findings, checklist, scene_note = _run_scene_analysis(frames)
+        if scene_note:
+            print(f"clip-advisor: {scene_note}", file=sys.stderr)
 
     # Optional compensating LUT
     lut_path = None
@@ -243,7 +335,12 @@ def main(argv=None):
                     file=sys.stderr,
                 )
 
-    # Outputs
+    # Serialise scene_signals (booleans and strings need to survive json.dumps)
+    def _serialise(v):
+        if v is None or isinstance(v, (int, float, bool, str)):
+            return v
+        return str(v)
+
     report = {
         "clip": str(clip),
         "profile": {
@@ -254,26 +351,36 @@ def main(argv=None):
             "color_space": meta.get("color_space") or meta.get("color_transfer"),
             "timing": meta.get("timing"),
         },
-        "signals": {k: round(v, 6) if v is not None else None for k, v in signals.items()},
+        "signals": {k: round(v, 6) if isinstance(v, float) else v for k, v in signals.items()},
         "findings": findings,
         "capture_summary": capture_summary,
         "editing_summary": editing_summary,
         "lut_hints": hints,
         "lut_generated": lut_path is not None,
         "lut_path": lut_path,
+        "scene_signals": {k: _serialise(v) for k, v in scene_signals.items()} if scene_signals else None,
+        "scene_findings": scene_findings,
+        "pro_checklist": checklist,
     }
 
     (folder / "advice.json").write_text(json.dumps(report, indent=2))
-    md = _markdown(clip.name, meta, signals, findings, capture_summary, editing_summary)
+    md = _markdown(
+        clip.name, meta, signals, findings, capture_summary, editing_summary,
+        scene_signals, scene_findings, checklist, scene_note,
+    )
     (folder / "advice.md").write_text(md)
 
+    all_findings = len(findings) + len(scene_findings)
     print(json.dumps({
         "folder": str(folder),
-        "findings": len(findings),
+        "technical_findings": len(findings),
+        "scene_findings": len(scene_findings),
+        "total_findings": all_findings,
         "severity_counts": {
-            s: sum(1 for f in findings if f["severity"] == s)
+            s: sum(1 for f in findings + scene_findings if f["severity"] == s)
             for s in ("high", "medium", "low")
         },
+        "faces_detected": scene_signals.get("faces_detected", 0) if scene_signals else 0,
         "capture_summary": capture_summary,
         "editing_summary": editing_summary,
         "lut_generated": lut_path is not None,
