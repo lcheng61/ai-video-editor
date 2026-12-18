@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import AVKit
 import UniformTypeIdentifiers
@@ -21,8 +22,17 @@ func readPlan() -> Plan? {
     return try? JSONDecoder().decode(Plan.self, from: Data(line.utf8))
 }
 
-let initial: Plan = { guard let plan = readPlan() else { exit(1) }; return plan }()
-let player = AVPlayer(url: URL(fileURLWithPath: initial.movie))
+class CompareApp: NSObject {
+    var initial: Plan
+    
+    init() {
+        guard let plan = readPlan() else { exit(1) }
+        self.initial = plan
+    }
+}
+
+let globalApp = CompareApp()
+let player = AVPlayer(url: URL(fileURLWithPath: globalApp.initial.movie))
 let app = NSApplication.shared
 
 // Reference AVPlayerView directly so standalone swiftc builds link AVKit.
@@ -45,7 +55,7 @@ func copyRecommendations(_ details: String, to board: NSPasteboard = .general) -
 
 struct Comparison: View {
     @State var copyStatus = ""
-    @State var plan = initial
+    @State var plan = globalApp.initial
     @State var busy = false
     @State var confirmation = ""
     @State var style = initial.style
@@ -260,31 +270,33 @@ struct Comparison: View {
     }
 }
 
-// A standalone swiftc application has no default Edit menu for selected text.
-let menu = NSMenu()
-let appItem = NSMenuItem()
-menu.addItem(appItem)
-let appMenu = NSMenu()
-appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-appItem.submenu = appMenu
-let edit = NSMenu(title: "Edit")
-edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-let editItem = NSMenuItem()
-menu.addItem(editItem)
-editItem.submenu = edit
-app.mainMenu = menu
-app.setActivationPolicy(.regular)
-let screen = NSScreen.main!.visibleFrame
-let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1360, screen.width * 0.96),
-    height: min(860, screen.height * 0.91)), styleMask: [.titled, .closable, .resizable, .miniaturizable],
-    backing: .buffered, defer: false)
-window.title = initial.title
-window.isReleasedWhenClosed = false
-window.contentView = NSHostingView(rootView: Comparison())
-window.center()
-let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
-    object: window, queue: .main) { _ in app.terminate(nil) }
-window.makeKeyAndOrderFront(nil)
-app.activate(ignoringOtherApps: true)
-if initial.missing == true || initial.strip.isEmpty { player.play() }
-app.run()
+func setupApp(_ app: NSApplication, _ initial: Plan, _ player: AVPlayer) -> Void {
+    // A standalone swiftc application has no default Edit menu for selected text.
+    let menu = NSMenu()
+    let appItem = NSMenuItem()
+    menu.addItem(appItem)
+    let appMenu = NSMenu()
+    appMenu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    appItem.submenu = appMenu
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    let editItem = NSMenuItem()
+    menu.addItem(editItem)
+    editItem.submenu = edit
+    app.mainMenu = menu
+    app.setActivationPolicy(.regular)
+    let screen = NSScreen.main!.visibleFrame
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1360, screen.width * 0.96),
+        height: min(860, screen.height * 0.91)), styleMask: [.titled, .closable, .resizable, .miniaturizable],
+        backing: .buffered, defer: false)
+    window.title = initial.title
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(rootView: Comparison())
+    window.center()
+    let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
+        object: window, queue: .main) { _ in app.terminate(nil) }
+    window.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    if initial.missing == true || initial.strip.isEmpty { player.play() }
+}
+#endif

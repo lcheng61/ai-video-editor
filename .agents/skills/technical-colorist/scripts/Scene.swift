@@ -1,5 +1,16 @@
 import Foundation
 import Vision
+@main
+struct SceneApp: App {
+    
+    var body: some Scene {
+        CommandGroup(replacing: .quickActions) {
+            Button("Quit", role: .cancel) {
+                NSApplication.shared.terminate(nil)
+            }
+        }
+    }
+}
 
 struct Evidence: Encodable {
     var people: Int
@@ -8,11 +19,14 @@ struct Evidence: Encodable {
 }
 
 // One process per clip. Only counts and scene labels leave Vision.
-while let line = readLine() {
-    autoreleasepool {
-        guard let data = Data(base64Encoded: line) else { print("null"); return }
-        let faces = VNDetectFaceRectanglesRequest()
-        let humans = VNDetectHumanRectanglesRequest()
+func main() {
+    while let line = readLine() {
+        autoreleasepool {
+            guard let data = Data(base64Encoded: line) else { print("null"); return }
+            
+            let faces = VNDetectFaceRectanglesRequest()
+            let humans = VNDetectHumanRectanglesRequest()
+        }
         humans.upperBodyOnly = true
         let scene = VNClassifyImageRequest()
         do {

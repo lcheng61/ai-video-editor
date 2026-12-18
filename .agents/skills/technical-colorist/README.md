@@ -192,3 +192,7 @@ The advisor processes one clip at a time. Apple Vision checks downscaled samples
 A suggested grade uses gamma between 0.96 and 1.04, contrast between 0.97 and 1 and saturation between 0.97 and 1.03. A brightness jump of 15 percentage points or a range of 20 points triggers review and keeps gamma at 1. Inspect nearby frames because composition changes can also affect brightness. Low light alone cannot establish night. Confidence is a heuristic for scene advice. Ranked looks are alternatives to the numerical grade.
 
 Use `--preview` for interactive review. **Apply recommendations** and **Reset to conversion only** clear creative LUT and Auto WB. **Customize** starts from suggested values and replaces the look with gamma, contrast and saturation controls. **Apply & replay** keeps the selected creative LUT and WB request. Changes affect only the current clip. Without preview, `--recommend --auto-wb` explicitly enables neutral-based WB for the batch.
+
+## Build configuration
+
+The Swift build may warn about source file locations when `.py`, `.pyc`, and `__pycache__` files from the Python scripts directory are excluded from compilation. These exclusions are handled automatically at the shell level using find commands to prevent accidental compilation of Python test files. The warning is informational only and does not affect successful builds.
