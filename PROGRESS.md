@@ -6,11 +6,27 @@ Installed the repository skill with FFprobe metadata and streaming PySceneDetect
 
 Skill validation and local synthetic tests passed for UHD metadata, a known cut, highlights, blur, shake and source integrity. Resolve Free compatibility is screened against published limits. Import and playback in Resolve 21.2.1 and real DJI recordings remain untested.
 
+**Manual test:** `python3 .agents/skills/video-inspector/scripts/inspector.py "/local/clips" --out reports/inspection --suffix _D`
+
+Run from checkout root with a user-selected file or directory. Optional `--detect-profile --mode balanced` for camera tags and 12 samples, or add `--recursive` for batch folders.
+
 ## Smart trimming
 
 Added smart-trim for local fixed, range and quality-based edge cuts. Manual mode plays the original and proposed range from source before asking for each approval. Explicit auto mode skips review. Stream copy preserves video resolution and originals.
 
 Skill validation, analysis regression tests and synthetic UHD tests passed including decline, replay simulation, audio timing and overwrite protection. FFplay ran with dummy video and audio drivers on synthetic media. Visible playback, real DJI clips and Resolve import remain unverified.
+
+**Manual test:**
+```sh
+source .venv/bin/activate
+python3 .agents/skills/smart-trim/scripts/trim.py --input "/local/raw" --dry-run
+python3 .agents/skills/smart-trim/scripts/trim.py --input "/local/raw" --mode manual
+```
+
+- `--dry-run` shows detected cuts without export
+- `--mode manual` opens native macOS review window per clip; user approves each trim
+- Add time options: `--start 3 --end 5` to remove seconds, or `--from 00:15 --to 01:30` to keep a range
+- Run `python3 -B .agents/skills/smart-trim/scripts/test_trim.py` for synthetic tests
 
 ## Single-window trim review
 
