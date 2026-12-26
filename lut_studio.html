@@ -105,6 +105,9 @@ h3 { font-size: 14px; font-weight: 600; color: var(--text); }
 .compare-container .placeholder .icon { font-size: 42px; }
 .media-layer { position: relative; width: 100%; height: 100%; }
 .media-layer img, .media-layer video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.fit-original .media-layer img, .fit-original .media-layer video { object-fit: contain; }
+.fit-stretch .media-layer img, .fit-stretch .media-layer video { object-fit: fill; }
+.fit-controls { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
 .media-overlay { position: absolute; inset: 0; }
 .compare-label { position: absolute; top: 10px; padding: 3px 10px; background: rgba(0,0,0,0.65); border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; z-index: 3; }
 .compare-label.lbl-left { left: 10px; }
@@ -283,6 +286,13 @@ h3 { font-size: 14px; font-weight: 600; color: var(--text); }
       </div>
       <input type="file" id="fileMedia" accept="image/*,video/mp4,video/quicktime,video/mov,video/*" style="display:none">
 
+      <div class="fit-controls">
+        <span class="muted" style="font-size:11px;">Fit:</span>
+        <span class="filter-chip active" data-fit="clipped" onclick="setDisplayMode('clipped', this)">Clipped — fill, crop edges</span>
+        <span class="filter-chip" data-fit="original" onclick="setDisplayMode('original', this)">Original — full frame, letterboxed</span>
+        <span class="filter-chip" data-fit="stretch" onclick="setDisplayMode('stretch', this)">Stretch — fill, may distort</span>
+      </div>
+
       <!-- Viewer -->
       <div class="compare-container" id="compareContainer">
         <!-- Placeholder -->
@@ -333,7 +343,15 @@ h3 { font-size: 14px; font-weight: 600; color: var(--text); }
         <button class="btn" onclick="downloadCombinedLut()">⬇ Download combined LUT (.cube)</button>
         <button class="btn" onclick="downloadCorrectionsLut()">⬇ Download adaptive LUT (no vendor, .cube)</button>
         <button class="btn" onclick="downloadFullLut()">⬇ Download full LUT — vendor + corrections + look (.cube)</button>
-        <button class="btn" id="downloadVideoBtn" onclick="downloadGradedVideo()">⬇ Download graded video — vendor + corrections + look</button>
+        <button class="btn" id="downloadVideoBtn" onclick="downloadGradedVideo()">⬇ Download graded video — corrections + look (+ vendor if loaded)</button>
+        <span style="display:inline-flex; gap:6px; align-items:center;">
+          <button class="btn" onclick="downloadGradedPhoto()">⬇ Download graded photo — corrections + look (+ vendor if loaded)</button>
+          <select id="photoFormatSelect" class="btn" style="flex:0 0 auto;">
+            <option value="png">PNG (lossless)</option>
+            <option value="jpeg">JPEG (90%)</option>
+            <option value="webp">WebP (90%)</option>
+          </select>
+        </span>
       </div>
       <div class="export-box" id="exportBox" style="display:none;">
         <h3 style="margin-bottom:8px;">Correction Parameters — paste into adaptive-lut CLI</h3>
@@ -1139,7 +1157,7 @@ function loadOptimizerSmart() {
 function applyFilters() {
   const corrF = correctionFilter(correctionValues);
   const fullF = corrF + ' ' + lookFilter(currentLook);
-  if (!glActive) {
+  if (!gl) {
     ['imgLeft', 'videoLeft'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.filter = corrF;
@@ -1151,7 +1169,7 @@ function applyFilters() {
   }
   const lbl = document.getElementById('labelRight');
   if (lbl) lbl.textContent = '+ ' + (LOOKS[currentLook]?.name || 'Look');
-  if (glActive) renderGL();
+  if (gl) renderGL();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1183,6 +1201,8 @@ function loadMedia(file) {
   document.getElementById('labelLeft').style.display = 'block';
   document.getElementById('labelRight').style.display = 'block';
 
+  if (gl) showGLCanvas(true); // real 3D-LUT rendering whenever WebGL2 is available, vendor LUT or not
+
   if (mediaType === 'video') {
     setupVideoMode(mediaBlobUrl);
   } else {
@@ -1199,7 +1219,7 @@ function setupImageMode(url) {
   document.getElementById('videoModeWrap').style.display = 'none';
   document.getElementById('videoControls').style.display = 'none';
   const imgL = document.getElementById('imgLeft');
-  imgL.onload = () => { analyzeAll(); if (glActive) renderGL(); };
+  imgL.onload = () => { analyzeAll(); if (gl) renderGL(); };
   imgL.src = url;
   document.getElementById('imgRight').src = url;
 }
@@ -1239,14 +1259,14 @@ function setupVideoMode(url) {
   newL.addEventListener('seeked', () => {
     if (!isSyncing) { isSyncing = true; newR.currentTime = newL.currentTime; setTimeout(() => isSyncing = false, 80); }
     scheduleMetrics();
-    if (glActive) renderGL();
+    if (gl) renderGL();
   });
   newL.addEventListener('timeupdate', updateVideoUI);
   newL.addEventListener('loadedmetadata', updateVideoUI);
   newL.addEventListener('loadeddata', () => analyzeAll());
   newL.addEventListener('canplay', () => {
     // canplay guarantees first frame is decoded — safe for gl.texImage2D
-    if (glActive) renderGL();
+    if (gl) renderGL();
   });
 
   applyFilters(); // filter on new elements
@@ -1312,23 +1332,39 @@ function onDrag(e) {
   updateSplit(e);
 }
 
+// compareSplit always means "% across the visible IMAGE content" (matching
+// the shader's v_uv.x domain). In "original" (letterboxed) fit mode the
+// image is narrower than the container, so container-relative % and
+// image-relative % diverge — these two functions convert between them so
+// the on-screen divider line always lines up with where the shader actually
+// splits the look, instead of only coinciding at exactly the 50% mark.
+function getFitMargins() {
+  const canvas = document.getElementById('gradeCanvas');
+  const fit = computeFitUniforms(displayMode, canvas.width, canvas.height);
+  return { left: (1 - fit.geomScale[0]) / 2, width: fit.geomScale[0] };
+}
+
 function updateSplit(e) {
   const rect = document.getElementById('compareContainer').getBoundingClientRect();
   const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
-  compareSplit = Math.max(2, Math.min(98, (x / rect.width) * 100));
+  const containerFraction = x / rect.width;
+  const { left, width } = getFitMargins();
+  const imageFraction = width > 0 ? (containerFraction - left) / width : containerFraction;
+  compareSplit = Math.max(2, Math.min(98, imageFraction * 100));
   updateDividerPos();
 }
 
 function updateDividerPos() {
-  const sp = compareSplit;
-  const cp = `inset(0 0 0 ${sp}%)`;
+  const { left, width } = getFitMargins();
+  const containerPercent = (left + width * (compareSplit / 100)) * 100;
+  const cp = `inset(0 0 0 ${containerPercent}%)`;
   const imgWrap = document.getElementById('imgRightWrap');
   const vidWrap = document.getElementById('videoRightWrap');
   if (imgWrap) imgWrap.style.clipPath = cp;
   if (vidWrap) vidWrap.style.clipPath = cp;
   const line = document.getElementById('dividerLine');
-  if (line) line.style.left = sp + '%';
-  if (glActive) renderGL();
+  if (line) line.style.left = containerPercent + '%';
+  if (gl) renderGL();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1375,7 +1411,7 @@ function analyzeAll() {
   if (!mediaLoaded) return;
   const lookEl = document.getElementById('metricsLookName');
   if (lookEl) lookEl.textContent = LOOKS[currentLook]?.name || 'Look';
-  if (glActive && vendorLut) { analyzeAllGL(); return; }
+  if (gl) { analyzeAllGL(); return; }
   const corrF = correctionFilter(correctionValues);
   const fullF = corrF + ' ' + lookFilter(currentLook);
   if (mediaType === 'video') {
@@ -1464,17 +1500,22 @@ function setMetric(id, value, barFraction, barClass) {
 let gl = null, glProg = null, uloc = {};
 let srcTex = null, vendorLut = null, analysisFbo = null;
 const lookLuts = {};
-let glActive = false, rafId = null, rvfcId = null;
+let rafId = null, rvfcId = null;
 let forceSplitX = null; // override compareSplit during full-frame video export
 let recordingTrack = null; // manual-mode CanvasCaptureMediaStreamTrack while exporting video
 
 const VERT_SRC = `#version 300 es
 in vec2 a_pos;
 out vec2 v_uv;
+uniform vec2 u_geomScale; // shrinks the quad for letterbox/pillarbox ("original" fit)
+uniform vec2 u_uvScale;   // crops the sampled region, centered ("clipped" fit)
+uniform vec2 u_uvOffset;
 void main(){
-  v_uv = a_pos*0.5+0.5;
-  v_uv.y = 1.0-v_uv.y;
-  gl_Position = vec4(a_pos,0.0,1.0);
+  vec2 uv = a_pos*0.5+0.5;
+  uv = uv*u_uvScale + u_uvOffset;
+  uv.y = 1.0-uv.y;
+  v_uv = uv;
+  gl_Position = vec4(a_pos*u_geomScale,0.0,1.0);
 }`;
 
 const FRAG_SRC = `#version 300 es
@@ -1570,7 +1611,8 @@ function initWebGL() {
     black:u('u_black'), white:u('u_white'),
     intensity:u('u_intensity'), compression:u('u_compression'),
     lookSat:u('u_lookSat'), lookContrast:u('u_lookContrast'),
-    lookBr:u('u_lookBr'), lookWarmth:u('u_lookWarmth'), lookSepia:u('u_lookSepia') };
+    lookBr:u('u_lookBr'), lookWarmth:u('u_lookWarmth'), lookSepia:u('u_lookSepia'),
+    geomScale:u('u_geomScale'), uvScale:u('u_uvScale'), uvOffset:u('u_uvOffset') };
 
   // Full-screen quad
   const buf = gl.createBuffer();
@@ -1613,7 +1655,7 @@ function resizeGLCanvas() {
   canvas.height = Math.round(r.height * dpr);
   canvas.style.width  = r.width  + 'px';
   canvas.style.height = r.height + 'px';
-  if (glActive) renderGL();
+  if (gl) updateDividerPos(); // margins can change with canvas size — reposition divider, which also re-renders
 }
 
 function parseCube(text) {
@@ -1701,8 +1743,7 @@ function handleVendorFiles(files) {
       if (vendorLut) gl.deleteTexture(vendorLut.tex);
       vendorLut = cubeToTex3D(data, size);
       vendorLut.path = knownPath || fname;
-      glActive = true;
-      showGLCanvas(true);
+      showGLCanvas(true); // in case media already loaded before the vendor LUT did
       updateVendorStatus();
       scheduleMetrics();
       renderGL();
@@ -1813,10 +1854,14 @@ function getLookRenderState(useLook) {
   return { lookTex, useFallback, fallback };
 }
 
-function bindUniforms(splitX, useVendor, useLook) {
+function bindUniforms(splitX, useVendor, useLook, fit) {
   gl.useProgram(glProg);
   const c = correctionValues;
   const { lookTex, useFallback, fallback } = getLookRenderState(useLook);
+  const f = fit || { geomScale: [1, 1], uvScale: [1, 1], uvOffset: [0, 0] };
+  gl.uniform2f(uloc.geomScale, f.geomScale[0], f.geomScale[1]);
+  gl.uniform2f(uloc.uvScale, f.uvScale[0], f.uvScale[1]);
+  gl.uniform2f(uloc.uvOffset, f.uvOffset[0], f.uvOffset[1]);
 
   // Always assign samplers to fixed units to avoid sampler-type conflicts
   gl.uniform1i(uloc.src, 0);
@@ -1861,18 +1906,58 @@ function bindUniforms(splitX, useVendor, useLook) {
   gl.uniform1f(uloc.compression, c.compression ?? 0);
 }
 
+// ─── Display fit: "clipped" (cover/crop), "original" (contain/letterbox), "stretch" (fill, may distort) ───
+let displayMode = 'clipped';
+
+function setDisplayMode(mode, el) {
+  displayMode = mode;
+  document.querySelectorAll('.fit-controls .filter-chip').forEach(c => c.classList.toggle('active', c === el));
+  updateDividerPos(); // margins change with fit mode — reposition the divider line too, not just re-render
+}
+
+function getMediaNaturalSize() {
+  if (mediaType === 'video') {
+    const v = document.getElementById('videoLeft');
+    return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null;
+  }
+  const img = document.getElementById('imgLeft');
+  return img && img.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+}
+
+// Geometry scale shrinks the quad for letterbox/pillarbox ("original").
+// UV scale+offset crops the sampled region, centered ("clipped"). Both are
+// identity when the canvas already matches the source aspect (e.g. during
+// export, where the canvas is resized to the source's native dimensions) —
+// so exports are never cropped, letterboxed or stretched regardless of the
+// on-screen preview's fit mode.
+function computeFitUniforms(mode, canvasW, canvasH) {
+  const identity = { geomScale: [1, 1], uvScale: [1, 1], uvOffset: [0, 0] };
+  if (mode === 'stretch') return identity;
+  const nat = getMediaNaturalSize();
+  if (!nat || !nat.w || !nat.h || !canvasW || !canvasH) return identity;
+  const srcAspect = nat.w / nat.h;
+  const canvasAspect = canvasW / canvasH;
+  if (mode === 'original') {
+    const geomScale = srcAspect > canvasAspect ? [1, canvasAspect / srcAspect] : [srcAspect / canvasAspect, 1];
+    return { geomScale, uvScale: [1, 1], uvOffset: [0, 0] };
+  }
+  const cf = srcAspect > canvasAspect ? [canvasAspect / srcAspect, 1] : [1, srcAspect / canvasAspect];
+  return { geomScale: [1, 1], uvScale: cf, uvOffset: [0.5 * (1 - cf[0]), 0.5 * (1 - cf[1])] };
+}
+
 function renderGL() {
-  if (!gl || !glActive || !mediaLoaded) return;
+  if (!gl || !mediaLoaded) return;
   uploadSrcTex();
   const canvas = document.getElementById('gradeCanvas');
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, canvas.width, canvas.height);
-  bindUniforms(forceSplitX !== null ? forceSplitX : compareSplit / 100.0, true, true);
+  const fit = computeFitUniforms(displayMode, canvas.width, canvas.height);
+  bindUniforms(forceSplitX !== null ? forceSplitX : compareSplit / 100.0, true, true, fit);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
 
 function startGLLoop() {
-  if (!glActive) return;
+  if (!gl) return;
   stopGLLoop();
   const v = document.getElementById('videoLeft');
   if (v && typeof v.requestVideoFrameCallback === 'function') {
@@ -2191,7 +2276,7 @@ function pickVideoMimeType() {
 
 function downloadGradedVideo() {
   if (mediaType !== 'video') { alert('Load a video first — this exports the graded (+Look) video, not a still image.'); return; }
-  if (!gl || !glActive) { alert('Drop a vendor LUT first — the exported video uses the same vendor LUT + corrections + look pipeline as the right-side preview.'); return; }
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
   const v = document.getElementById('videoLeft');
   if (!v || !v.duration) { alert('Video is not ready yet.'); return; }
 
@@ -2209,6 +2294,11 @@ function downloadGradedVideo() {
   v.muted = false; // muted elements can produce a silent captureStream audio track in some browsers
 
   const canvas = document.getElementById('gradeCanvas');
+  // Render at the source's native resolution/aspect for the recording — never
+  // cropped, letterboxed or stretched, regardless of the on-screen preview's
+  // fit mode (which only affects what you see while comparing, not exports).
+  const nat = getMediaNaturalSize();
+  if (nat) { canvas.width = nat.w; canvas.height = nat.h; }
   // Manual mode (frameRate 0): we push exactly one capture frame per decoded
   // source frame via requestFrame() in the render loop, instead of letting
   // captureStream sample on its own independent clock (which beats against
@@ -2234,6 +2324,7 @@ function downloadGradedVideo() {
     v.removeEventListener('ended', onEnded);
     if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
     updateDividerPos();
+    resizeGLCanvas(); // restore on-screen display size/fit
     if (wasPlaying) v.play();
   }
 
@@ -2261,6 +2352,40 @@ function downloadGradedVideo() {
   v.addEventListener('ended', onEnded, { once: true });
   rec.start();
   v.play();
+}
+
+const PHOTO_FORMATS = {
+  png:  { mime: 'image/png',  ext: 'png',  quality: undefined }, // PNG ignores quality — always lossless
+  jpeg: { mime: 'image/jpeg', ext: 'jpg',  quality: 0.9 },
+  webp: { mime: 'image/webp', ext: 'webp', quality: 0.9 },
+};
+
+function downloadGradedPhoto() {
+  if (mediaType !== 'image') { alert('Load a photo first — this exports the graded (+Look) still, not a video.'); return; }
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+
+  const sel = document.getElementById('photoFormatSelect');
+  const fmt = PHOTO_FORMATS[sel?.value] || PHOTO_FORMATS.png;
+  const nat = getMediaNaturalSize();
+  const canvas = document.getElementById('gradeCanvas');
+  const prevW = canvas.width, prevH = canvas.height;
+
+  // Render at the source's native resolution/aspect — never cropped, letterboxed
+  // or stretched, regardless of whatever fit mode the on-screen preview is using.
+  if (nat) { canvas.width = nat.w; canvas.height = nat.h; }
+  forceSplitX = 0.0; // full-frame: corrections + look, no split line
+  renderGL();
+  canvas.toBlob(blob => {
+    forceSplitX = null;
+    canvas.width = prevW; canvas.height = prevH;
+    renderGL();
+    if (!blob) { alert(`This browser couldn't encode ${fmt.mime} — try PNG instead.`); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `graded_photo.${fmt.ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }, fmt.mime, fmt.quality);
 }
 
 // ═══════════════════════════════════════════════════════════
