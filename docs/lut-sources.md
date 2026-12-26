@@ -19,3 +19,19 @@ Local audit, 2026-12-13. The primary ~/LUTs scan found 62 files with 61 hashes a
 The 46 looks span different input contracts. Standard D-Log clips can use the 34 display looks after conversion. The additional 12 require verified D-Log 2. Counts measure mathematical distinctions within compatible domains. Quality and suitability require review on the intended footage.
 
 For an optional offline MIT import, place the selected cubes and original LICENSE in a flat local directory and run `.venv/bin/python3 -m color_engine.cli lut-library --archive /path/to/directory`. Only [pinned hashes](../color_engine/verified.json) are copied. Preserve the applicable notices with any permitted copy. Permissions for a look do not extend to a camera conversion baked into a grade.
+
+## Additional sources found by web search, 2026-12-25
+
+Not hash-verified against a local copy like the table above — these are candidates to review and import yourself, not confirmed local inventory. Check each license before use, and note that some third-party licenses (like the MITNC-1.0 notice on the archive above) explicitly exclude AI coding agents from reading or processing the files — that check is on you, not something this table establishes.
+
+| Source and access | License (as stated by the source) | Notes |
+|---|---|---|
+| [Juan Melara print emulation](https://juanmelara.com.au/blog/print-film-emulation-luts-for-download-old) | Unverified for adaptation/redistribution | Working professional colorist, blog-hosted, no account wall. Free Kodak 2383, Kodak 2393 and Fuji 3510 print-film emulations, each in `.cube` and `.xmp`. |
+| [slaycamera/luts](https://github.com/slaycamera/luts) | CC BY 4.0 | Five original cinematic looks. Free for personal and commercial use including client work; attribution to "slay" required. |
+| [sjclijie/grmod-origin-luts](https://github.com/sjclijie/grmod-origin-luts) | Mixed CC BY-SA 4.0 / MIT | 13 film-emulation LUTs rebuilt from GRKit recipes. Named contributors: Andrea Volpato (spektrafilm, CC BY-SA 4.0), Jan Lohse (spectral_film_lut, MIT). |
+| [cybars69/lut-s](https://github.com/cybars69/lut-s) | CC0 | Public-domain-equivalent dedication. |
+| [imnz730/LUTs — Kodak 2383 D55.cube](https://github.com/imnz730/LUTs/blob/master/Film%20Looks/Rec709%20Kodak%202383%20D55.cube) | No license file observed | Direct raw `.cube` path, Rec.709-targeted Kodak 2383 print emulation. Unverified reuse terms — no LICENSE found in the repo. |
+| [Editor Hub](https://editor-hub.com/assets/luts) | MIT (per site, G'MIC Film-Luts collection) | 70 free `.cube`s including named film stocks and movie-inspired looks. |
+| [Luttie](https://luttie.app/luts) | Unverified | Free Kodak 2383 `.cube` built for Rec.709 input specifically (not Cineon log like Resolve's stock LUT). No license terms found on site. |
+| [Ravengrade Kharma LUTs](https://ravengrade.com/kharmaluts/) | Commercial, paid ($149–199) | Real film spectral/colorimetry data, used on studio productions. Several third-party sites advertise these as "free download" — those are not the official source and should be treated as a piracy/malware risk, not a legitimate free release. |
+| [Dehancer](https://www.dehancer.com/learn/article/lut) | Commercial plugin | Not a LUT pack — a paid film-emulation plugin. Can export a `.cube` from your grade, but the export excludes grain/halation/bloom/vignette, so it isn't a full substitute for the plugin itself. |

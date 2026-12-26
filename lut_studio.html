@@ -343,14 +343,22 @@ h3 { font-size: 14px; font-weight: 600; color: var(--text); }
 
     <div class="compare-sidebar">
       <div class="lut-panel">
-        <div class="lut-panel-header">LUT Files</div>
-        <div class="lut-drop" id="lutDrop" onclick="document.getElementById('lutFileInput').click()">
-          Drop .cube files here<br><small>Vendor LUT + creative looks</small>
+        <div class="lut-panel-header">Vendor LUT</div>
+        <div class="lut-drop" id="vendorDrop" onclick="document.getElementById('vendorFileInput').click()">
+          Drop the D-Log→Rec.709 .cube here<br><small>Technical conversion, one file</small>
         </div>
-        <input type="file" id="lutFileInput" accept=".cube" multiple style="display:none">
-        <div class="lut-badges" id="lutBadges">
+        <input type="file" id="vendorFileInput" accept=".cube" style="display:none">
+        <div class="lut-badges" id="vendorBadges">
           <div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No vendor LUT — using CSS preview</span></div>
         </div>
+      </div>
+      <div class="lut-panel">
+        <div class="lut-panel-header">Creative Look LUTs</div>
+        <div class="lut-drop" id="lookDrop" onclick="document.getElementById('lookFileInput').click()">
+          Drop any .cube here<br><small>Film/vlog looks — any filename works, added to the gallery below</small>
+        </div>
+        <input type="file" id="lookFileInput" accept=".cube" multiple style="display:none">
+        <div class="lut-badges" id="lookBadges"></div>
       </div>
       <div class="look-selector">
         <div class="look-selector-header">🎨 Creative Look (right side)</div>
@@ -911,10 +919,8 @@ async function autoLoadFromPreload() {
   if (!pre) return;
   try {
     if (pre.video) loadMedia(await fetchAsFile(pre.video));
-    const lutFiles = [];
-    if (pre.vendor) lutFiles.push(await fetchAsFile(pre.vendor, 'text/plain'));
-    if (pre.look) lutFiles.push(await fetchAsFile(pre.look, 'text/plain'));
-    if (lutFiles.length) handleLutFiles(lutFiles);
+    if (pre.vendor) handleVendorFiles([await fetchAsFile(pre.vendor, 'text/plain')]);
+    if (pre.look) handleLookFiles([await fetchAsFile(pre.look, 'text/plain')]);
     if (pre.adaptation) handleOptimizerFile(await fetchAsFile(pre.adaptation, 'application/json'), pre.adaptation.path);
   } catch (err) {
     console.error('Auto-load from preview server failed:', err);
@@ -927,7 +933,7 @@ function buildLookList() {
     <div class="look-item ${key === currentLook ? 'active' : ''}" data-look="${key}" onclick="selectLook('${key}')">
       <span class="look-emoji">${look.emoji}</span>
       <div>
-        <div class="look-name">${look.name}</div>
+        <div class="look-name">${look.name}${lookLuts[key] ? ' <span class="log-warn" style="color:var(--good);background:rgba(76,175,118,.12);">3D LUT</span>' : ''}</div>
         <div class="look-tags">${look.tags.slice(0, 2).join(' · ')}</div>
       </div>
     </div>
@@ -1651,17 +1657,61 @@ function matchLookKey(filename) {
   return Object.keys(LOOKS).find(k => k === base) || null;
 }
 
-function initLutDrop() {
-  const zone = document.getElementById('lutDrop');
-  const inp  = document.getElementById('lutFileInput');
-  if (!zone || !inp) return;
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); handleLutFiles(e.dataTransfer.files); });
-  inp.addEventListener('change', e => { handleLutFiles(e.target.files); inp.value = ''; });
+// Any .cube can be used as a creative look — filename doesn't need to match
+// one of the built-in names. Unrecognized filenames get a new gallery entry
+// instead of being silently dropped or misrouted.
+function slugifyLookKey(filename) {
+  let base = filename.replace(/\.cube$/i, '').toLowerCase()
+    .replace(/[_\s]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  if (!base) base = 'custom-look';
+  if (!LOOKS[base]) return base; // re-dropping the same file matches via matchLookKey before this runs
+  let n = 2;
+  while (LOOKS[`${base}-${n}`]) n++;
+  return `${base}-${n}`;
 }
 
-function handleLutFiles(files) {
+function prettifyLookName(filename) {
+  return filename.replace(/\.cube$/i, '').replace(/[_-]+/g, ' ').trim();
+}
+
+function initLutDrop() {
+  const wire = (zoneId, inputId, handler) => {
+    const zone = document.getElementById(zoneId);
+    const inp = document.getElementById(inputId);
+    if (!zone || !inp) return;
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); handler(e.dataTransfer.files); });
+    inp.addEventListener('change', e => { handler(e.target.files); inp.value = ''; });
+  };
+  wire('vendorDrop', 'vendorFileInput', handleVendorFiles);
+  wire('lookDrop', 'lookFileInput', handleLookFiles);
+}
+
+function handleVendorFiles(files) {
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+  const file = Array.from(files).find(f => f.name.toLowerCase().endsWith('.cube'));
+  if (!file) return;
+  const fname = file.name;
+  const knownPath = file.__knownPath || null;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const { data, size } = parseCube(e.target.result);
+      if (vendorLut) gl.deleteTexture(vendorLut.tex);
+      vendorLut = cubeToTex3D(data, size);
+      vendorLut.path = knownPath || fname;
+      glActive = true;
+      showGLCanvas(true);
+      updateVendorStatus();
+      scheduleMetrics();
+      renderGL();
+    } catch (err) { alert('Could not parse ' + fname + ':\n' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+function handleLookFiles(files) {
   if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith('.cube')) continue;
@@ -1671,18 +1721,22 @@ function handleLutFiles(files) {
     reader.onload = e => {
       try {
         const { data, size } = parseCube(e.target.result);
-        const lookKey = matchLookKey(fname);
-        if (lookKey) {
-          lookLuts[lookKey] = cubeToTex3D(data, size);
-          lookLuts[lookKey].path = knownPath || fname;
-        } else {
-          if (vendorLut) gl.deleteTexture(vendorLut.tex);
-          vendorLut = cubeToTex3D(data, size);
-          vendorLut.path = knownPath || fname;
-          glActive = true;
-          showGLCanvas(true);
+        let key = matchLookKey(fname);
+        if (!key) {
+          key = slugifyLookKey(fname);
+          if (!LOOKS[key]) {
+            LOOKS[key] = {
+              name: prettifyLookName(fname), emoji: '🎨',
+              params: { contrast: 1, saturation: 1, lift: 0, warmth: 0, split: 0, mid: 0, shoulder: 0 },
+              tags: ['custom', 'imported'], mood: 'custom', accentColor: '#8a8a8a',
+            };
+          }
         }
-        updateLutStatus();
+        lookLuts[key] = cubeToTex3D(data, size);
+        lookLuts[key].path = knownPath || fname;
+        buildLookList();
+        selectLook(key);
+        updateLookStatus();
         scheduleMetrics();
         renderGL();
       } catch (err) { alert('Could not parse ' + fname + ':\n' + err.message); }
@@ -1700,19 +1754,27 @@ function showGLCanvas(on) {
   if (vw) vw.style.visibility = on ? 'hidden' : '';
 }
 
-function updateLutStatus() {
-  const el = document.getElementById('lutBadges');
+function updateVendorStatus() {
+  const el = document.getElementById('vendorBadges');
+  if (!el) return;
+  el.innerHTML = vendorLut
+    ? `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">Vendor LUT loaded (${vendorLut.size}³) — ${vendorLut.path}</span></div>`
+    : `<div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No vendor LUT — drop it here</span></div>`;
+}
+
+function updateLookStatus() {
+  const el = document.getElementById('lookBadges');
   if (!el) return;
   const nLooks = Object.keys(lookLuts).length;
   const total = Object.keys(LOOKS).length;
-  let html = vendorLut
-    ? `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">Vendor LUT loaded (${vendorLut.size}³) — ${vendorLut.path}</span></div>`
-    : `<div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No vendor LUT — drop it here</span></div>`;
+  let html = '';
   if (nLooks > 0) {
-    html += `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">${nLooks}/${total} look LUTs</span></div>`;
+    html += `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">${nLooks}/${total} looks backed by a real 3D LUT</span></div>`;
     for (const [key, tex] of Object.entries(lookLuts)) {
       html += `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text" style="font-weight:400;">· ${LOOKS[key]?.name || key}: ${tex.path}</span></div>`;
     }
+  } else {
+    html = `<div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No look LUTs loaded — using parametric preview</span></div>`;
   }
   el.innerHTML = html;
 }
