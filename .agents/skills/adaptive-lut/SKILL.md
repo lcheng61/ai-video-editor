@@ -23,6 +23,15 @@ a new output folder. Never force a conflicting transform or stack Log conversion
 
 Run `.venv/bin/python3 .agents/skills/adaptive-lut/scripts/test_adaptive_lut.py` for an isolated synthetic test.
 
+Add `--preview` (alias `--edit`) to open the result in LUT Studio — a local
+browser tool pre-loaded with the clip, vendor LUT and creative look, for
+interactive visual review or hand-tuning the correction sliders. Only
+supported for a single clip, not a directory. The CLI pauses at "Press Enter
+here when you're done reviewing" until you close the review; it serves only
+the specific clip/LUT/JSON files involved, bound to 127.0.0.1. See
+[lut-studio](../lut-studio/SKILL.md) to reopen a past report folder the same
+way without rerunning the optimizer.
+
 For an independent technical screen of a local rendered file use [Video Quality Validator](../video-quality-validator/SKILL.md). For an independent mathematical signature check, keep adaptation.json beside grade.cube and use validate-lut with the same source and original look. A preserved signature does not approve the grade.
 
 ## Independent adaptation checks

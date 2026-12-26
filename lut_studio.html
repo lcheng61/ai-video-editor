@@ -1,0 +1,2328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adaptive LUT Studio — Interactive Color Grading</title>
+<style>
+:root {
+  --bg: #0d0d0f;
+  --surface: #161618;
+  --surface2: #1f1f22;
+  --surface3: #2a2a2e;
+  --border: #333338;
+  --text: #e2e2e5;
+  --muted: #888890;
+  --accent: #c8a86b;
+  --accent-blue: #6b9ec8;
+  --good: #4caf76;
+  --warn: #e09a3a;
+  --danger: #d95f5f;
+  --radius: 8px;
+  --radius-sm: 4px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.5; }
+
+/* ─── Tabs ─── */
+.tabs { display: flex; gap: 2px; padding: 12px 16px 0; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+.tab { background: transparent; border: none; color: var(--muted); padding: 8px 20px; border-radius: var(--radius) var(--radius) 0 0; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .2s; }
+.tab:hover { color: var(--text); background: var(--surface2); }
+.tab.active { color: var(--accent); background: var(--bg); border-bottom: 2px solid var(--accent); }
+
+/* ─── Sections ─── */
+section { padding: 24px 20px; max-width: 1100px; margin: 0 auto; }
+section[hidden] { display: none; }
+
+/* ─── Typography ─── */
+h1 { font-size: 22px; font-weight: 600; color: var(--text); }
+h2 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+h3 { font-size: 14px; font-weight: 600; color: var(--text); }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+
+/* ─── Wizard ─── */
+.wizard-header { text-align: center; padding: 16px 0 32px; }
+.wizard-header h1 { font-size: 26px; margin-bottom: 8px; }
+.wizard-progress { display: flex; gap: 8px; justify-content: center; margin-bottom: 32px; }
+.wizard-step { width: 32px; height: 4px; background: var(--border); border-radius: 2px; transition: background .3s; }
+.wizard-step.done { background: var(--accent); }
+.wizard-step.active { background: var(--accent); opacity: 0.6; }
+
+.question-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 32px; max-width: 680px; margin: 0 auto; }
+.question-icon { font-size: 36px; text-align: center; margin-bottom: 12px; }
+.question-text { font-size: 20px; font-weight: 600; text-align: center; margin-bottom: 8px; }
+.question-kid { background: var(--surface2); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+.question-kid::before { content: "🧒 "; }
+
+.options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.option-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; cursor: pointer; text-align: left; transition: all .2s; color: var(--text); }
+.option-btn:hover { border-color: var(--accent); background: var(--surface3); }
+.option-btn .opt-emoji { font-size: 22px; margin-bottom: 6px; display: block; }
+.option-btn .opt-label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 2px; }
+.option-btn .opt-desc { font-size: 12px; color: var(--muted); }
+
+.wizard-nav { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
+.btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 8px 20px; border-radius: var(--radius); cursor: pointer; font-size: 13px; transition: all .2s; }
+.btn:hover { background: var(--surface3); }
+.btn.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { opacity: 0.85; }
+.btn.secondary { color: var(--muted); }
+
+/* Results */
+.results-header { text-align: center; margin-bottom: 24px; }
+.results-header h2 { font-size: 22px; margin-bottom: 6px; }
+.results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 860px; margin: 0 auto 24px; }
+.result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; cursor: pointer; transition: all .2s; position: relative; }
+.result-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.result-card.rank-1 { border-color: var(--accent); }
+.result-card .rank-badge { position: absolute; top: -10px; right: 14px; background: var(--accent); color: #000; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+.result-card.rank-1 .rank-badge { background: var(--accent); }
+.result-card.rank-2 .rank-badge { background: var(--muted); color: var(--bg); }
+.result-card.rank-3 .rank-badge { background: var(--surface3); color: var(--muted); }
+.result-emoji { font-size: 32px; margin-bottom: 8px; }
+.result-name { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.result-score-bar { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 10px; }
+.result-score-fill { height: 100%; background: var(--accent); border-radius: 2px; }
+.result-kid { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.result-params { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.param-chip { font-size: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 2px 8px; color: var(--muted); }
+.apply-btn { margin-top: 12px; width: 100%; }
+
+/* ─── Compare & Correct ─── */
+.compare-layout { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+.compare-main {}
+.compare-sidebar {}
+
+/* Drop zone */
+.drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; transition: all .2s; margin-bottom: 10px; }
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); color: var(--accent); background: rgba(200,168,107,.05); }
+.drop-zone small { display: block; font-size: 11px; margin-top: 4px; opacity: .7; }
+
+/* Viewer */
+.compare-container { position: relative; background: #000; border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; aspect-ratio: 16/9; cursor: col-resize; user-select: none; }
+.compare-container .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); gap: 8px; }
+.compare-container .placeholder .icon { font-size: 42px; }
+.media-layer { position: relative; width: 100%; height: 100%; }
+.media-layer img, .media-layer video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.media-overlay { position: absolute; inset: 0; }
+.compare-label { position: absolute; top: 10px; padding: 3px 10px; background: rgba(0,0,0,0.65); border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; z-index: 3; }
+.compare-label.lbl-left { left: 10px; }
+.compare-label.lbl-right { right: 10px; }
+.compare-divider-line { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.9); pointer-events: none; transform: translateX(-50%); z-index: 3; }
+.compare-handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 36px; height: 36px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 10px rgba(0,0,0,.7); font-size: 12px; color: #333; pointer-events: all; }
+
+/* Video controls bar */
+.video-controls { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 var(--radius) var(--radius); }
+.video-controls input[type=range] { flex: 1; height: 4px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 2px; outline: none; cursor: pointer; }
+.video-controls input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent); border-radius: 50%; }
+.video-controls input[type=range]::-moz-range-thumb { width: 14px; height: 14px; background: var(--accent); border-radius: 50%; border: none; }
+.video-controls .time { font-family: monospace; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+
+/* Metrics */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.metrics-row-label { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 14px; margin-bottom: 5px; display: flex; align-items: center; gap: 7px; }
+.side-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot-left  { background: var(--accent); }
+.dot-right { background: var(--accent-blue); }
+.dot-raw   { background: var(--muted); }
+.log-warn  { font-size: 10px; font-weight: 400; color: var(--warn); background: rgba(224,154,58,.12); border-radius: 4px; padding: 1px 7px; margin-left: 2px; }
+.metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+.metric-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.metric-value { font-size: 18px; font-weight: 700; color: var(--text); }
+.metric-unit { font-size: 11px; color: var(--muted); font-weight: 400; }
+.metric-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.metric-bar-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+.metric-bar-fill.good { background: var(--good); }
+.metric-bar-fill.warn { background: var(--warn); }
+.metric-bar-fill.danger { background: var(--danger); }
+
+/* WebGL LUT Panel */
+.lut-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+.lut-panel-header { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 9px; }
+.lut-drop { border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 11px 8px; text-align: center; font-size: 11px; color: var(--muted); cursor: pointer; transition: border-color .2s, background .2s; line-height: 1.6; }
+.lut-drop:hover, .lut-drop.drag-over { border-color: var(--accent); background: rgba(100,160,255,.05); color: var(--text); }
+.lut-badges { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.lut-badge { font-size: 10px; display: flex; align-items: center; gap: 5px; }
+.lut-badge .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.lut-badge .dot.ok { background: var(--good); }
+.lut-badge .dot.miss { background: var(--border); }
+.lut-badge .miss-text { color: var(--muted); }
+.lut-badge .ok-text { color: var(--text); font-weight: 500; }
+#gradeCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; image-rendering: crisp-edges; }
+
+/* Sliders */
+.slider-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.slider-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.slider-group-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 8px; margin-top: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.slider-row label { width: 106px; font-size: 12px; color: var(--text); flex-shrink: 0; cursor: help; }
+/* Track wrapper holds the native input + the blue look-marker overlay */
+.slider-track-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+.slider-track-wrap input[type=range] { width: 100%; height: 4px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 2px; outline: none; cursor: pointer; }
+.slider-track-wrap input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent); border-radius: 50%; cursor: pointer; position: relative; z-index: 2; }
+.slider-track-wrap input[type=range]::-moz-range-thumb { width: 14px; height: 14px; background: var(--accent); border-radius: 50%; cursor: pointer; border: none; }
+/* Blue look marker: thin vertical bar + downward arrow */
+.look-marker { position: absolute; width: 3px; height: 20px; background: var(--accent-blue); border-radius: 2px; pointer-events: none; transform: translateX(-50%); display: none; z-index: 1; }
+.look-marker::after { content: ''; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--accent-blue); }
+/* Two-line value display: gold = correction, blue = combined */
+.val-group { display: flex; flex-direction: column; align-items: flex-end; width: 58px; flex-shrink: 0; gap: 1px; }
+.slider-val { font-size: 11px; color: var(--accent); font-family: monospace; line-height: 1.3; }
+.combined-val { font-size: 10px; color: var(--accent-blue); font-family: monospace; line-height: 1.3; display: none; }
+/* Legend strip below slider panel */
+.slider-legend { display: flex; gap: 14px; font-size: 10px; color: var(--muted); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.slider-legend .dot { display: inline-block; width: 10px; height: 10px; background: var(--accent); border-radius: 50%; vertical-align: middle; margin-right: 4px; }
+.slider-legend .bar { display: inline-block; width: 3px; height: 12px; background: var(--accent-blue); border-radius: 1px; vertical-align: middle; margin-right: 4px; }
+
+/* Look selector in sidebar */
+.look-selector { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+.look-selector-header { padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; }
+.look-list { max-height: 220px; overflow-y: auto; }
+.look-item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; transition: background .15s; border-bottom: 1px solid var(--border); }
+.look-item:last-child { border-bottom: none; }
+.look-item:hover { background: var(--surface2); }
+.look-item.active { background: var(--surface3); border-left: 3px solid var(--accent); }
+.look-item .look-emoji { font-size: 18px; }
+.look-item .look-name { font-size: 13px; font-weight: 500; }
+.look-item .look-tags { font-size: 10px; color: var(--muted); }
+
+/* Export box */
+.export-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
+.export-box pre { background: var(--surface2); border-radius: var(--radius-sm); padding: 10px; font-size: 10px; color: var(--accent); overflow-x: auto; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
+
+/* ─── Gallery ─── */
+.gallery-toolbar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.filter-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; font-size: 12px; cursor: pointer; color: var(--muted); transition: all .2s; }
+.filter-chip:hover, .filter-chip.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.gallery-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: all .2s; cursor: pointer; }
+.gallery-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+.gallery-card.selected { border-color: var(--accent); }
+.card-preview { position: relative; aspect-ratio: 16/9; background: linear-gradient(135deg, #2a2a2a, #1a1a1a); display: flex; align-items: center; justify-content: center; font-size: 48px; overflow: hidden; }
+.card-preview .sample-img { width: 100%; height: 100%; object-fit: cover; }
+.card-body { padding: 12px; }
+.card-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.card-kid { font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+.card-params { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.param-row { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); }
+.param-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.param-bar-fill { height: 100%; border-radius: 2px; }
+.param-name { width: 32px; }
+.card-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.card-tag { font-size: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 1px 7px; color: var(--muted); }
+.card-select-btn { width: 100%; margin-top: 10px; font-size: 12px; }
+
+/* Pipeline info box */
+.pipeline-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
+.pipeline-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.pipe-step { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; }
+.pipe-arrow { color: var(--muted); font-size: 16px; }
+.pipe-step.highlight { border-color: var(--accent); color: var(--accent); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .compare-layout { grid-template-columns: 1fr; }
+  .options-grid { grid-template-columns: 1fr; }
+  .results-grid { grid-template-columns: 1fr; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="wizard">🧙 LUT Wizard</button>
+  <button class="tab" data-tab="compare">🔧 Compare &amp; Correct</button>
+  <button class="tab" data-tab="gallery">🎨 Look Gallery</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════ WIZARD ═══════════════════ -->
+<section id="wizard">
+  <div class="wizard-header">
+    <h1>Find Your Perfect Look</h1>
+    <p class="muted">Answer a few questions and we'll find the right creative style for your footage.</p>
+  </div>
+
+  <div class="wizard-progress" id="wizardProgress"></div>
+  <div id="wizardContent"></div>
+</section>
+
+<!-- ═══════════════════ COMPARE ═══════════════════ -->
+<section id="compare" hidden>
+  <div class="pipeline-box">
+    <h3 style="margin-bottom:10px;">LUT Pipeline</h3>
+    <div class="pipeline-flow">
+      <span class="pipe-step">📹 D-Log footage</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step">Vendor LUT (D-Log→Rec.709)</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step highlight">Corrections (12 params) ◀ LEFT</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step highlight">Creative Look LUT ◀ RIGHT</span>
+      <span class="pipe-arrow">→</span>
+      <span class="pipe-step">📺 Rec.709</span>
+    </div>
+  </div>
+
+  <div class="compare-layout">
+    <div class="compare-main">
+
+      <!-- Single drop zone -->
+      <div class="drop-zone" id="dropMedia">
+        🎬 Drop a video or image here (or click)
+        <small>MP4 · MOV · JPG · PNG — drag the split handle to compare</small>
+      </div>
+      <input type="file" id="fileMedia" accept="image/*,video/mp4,video/quicktime,video/mov,video/*" style="display:none">
+
+      <!-- Viewer -->
+      <div class="compare-container" id="compareContainer">
+        <!-- Placeholder -->
+        <div class="placeholder" id="comparePlaceholder">
+          <span class="icon">🎬</span>
+          <span>Drop a video or image above to begin</span>
+        </div>
+
+        <!-- Image mode -->
+        <div id="imageModeWrap" class="media-layer" style="display:none;">
+          <img id="imgLeft" alt="">
+          <div id="imgRightWrap" class="media-overlay" style="clip-path:inset(0 0 0 50%);">
+            <img id="imgRight" alt="">
+          </div>
+        </div>
+
+        <!-- Video mode -->
+        <div id="videoModeWrap" class="media-layer" style="display:none;">
+          <video id="videoLeft" playsinline></video>
+          <div id="videoRightWrap" class="media-overlay" style="clip-path:inset(0 0 0 50%);">
+            <video id="videoRight" playsinline muted></video>
+          </div>
+        </div>
+
+        <!-- Shared divider + labels (always on top) -->
+        <div id="dividerLine" class="compare-divider-line" style="display:none; left:50%;">
+          <div class="compare-handle">⟺</div>
+        </div>
+        <span class="compare-label lbl-left" id="labelLeft" style="display:none;">Vendor + Corrections</span>
+        <span class="compare-label lbl-right" id="labelRight" style="display:none;">+ Look</span>
+        <canvas id="gradeCanvas"></canvas>
+      </div>
+
+      <!-- Video controls (shown only for video) -->
+      <div id="videoControls" class="video-controls" style="display:none;">
+        <button id="playBtn" class="btn" onclick="togglePlay()" style="padding:5px 14px; flex-shrink:0;">▶</button>
+        <input type="range" id="seekBar" min="0" max="100" step="0.05" value="0" oninput="onSeekInput(this.value)">
+        <span class="time" id="timeDisplay">0:00 / 0:00</span>
+        <button id="muteBtn" class="btn" onclick="toggleMute()" style="padding:5px 10px; flex-shrink:0;">🔇</button>
+      </div>
+
+      <!-- Metrics -->
+      <h2 style="margin-top:20px;">Frame Metrics</h2>
+      <div id="metricsSection"></div>
+      <p class="muted" style="font-size:11px;margin-top:4px;">Ideal: Luma 40–60% · Chroma 3–10% · R/G and B/G near 1.0</p>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn" onclick="copyExportParams()">📋 Copy correction params</button>
+        <button class="btn" onclick="downloadCombinedLut()">⬇ Download combined LUT (.cube)</button>
+        <button class="btn" onclick="downloadCorrectionsLut()">⬇ Download adaptive LUT (no vendor, .cube)</button>
+        <button class="btn" onclick="downloadFullLut()">⬇ Download full LUT — vendor + corrections + look (.cube)</button>
+        <button class="btn" id="downloadVideoBtn" onclick="downloadGradedVideo()">⬇ Download graded video — vendor + corrections + look</button>
+      </div>
+      <div class="export-box" id="exportBox" style="display:none;">
+        <h3 style="margin-bottom:8px;">Correction Parameters — paste into adaptive-lut CLI</h3>
+        <pre id="exportPre"></pre>
+      </div>
+    </div>
+
+    <div class="compare-sidebar">
+      <div class="lut-panel">
+        <div class="lut-panel-header">LUT Files</div>
+        <div class="lut-drop" id="lutDrop" onclick="document.getElementById('lutFileInput').click()">
+          Drop .cube files here<br><small>Vendor LUT + creative looks</small>
+        </div>
+        <input type="file" id="lutFileInput" accept=".cube" multiple style="display:none">
+        <div class="lut-badges" id="lutBadges">
+          <div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No vendor LUT — using CSS preview</span></div>
+        </div>
+      </div>
+      <div class="look-selector">
+        <div class="look-selector-header">🎨 Creative Look (right side)</div>
+        <div class="look-list" id="lookList"></div>
+      </div>
+      <div class="slider-panel">
+        <div class="slider-panel-header">
+          <h3>Correction Parameters (both sides)</h3>
+          <button class="btn secondary" onclick="resetSliders()" style="font-size:11px;padding:4px 10px;">Reset</button>
+        </div>
+        <div id="sliderContainer"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════ GALLERY ═══════════════════ -->
+<section id="gallery" hidden>
+  <h2>Look Library — All Presets</h2>
+  <p class="muted" style="margin-bottom:16px;">Click any look to preview it in the Compare tab. Drag an image in Compare first for best results.</p>
+
+  <div class="gallery-toolbar" id="galleryFilters"></div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+</section>
+
+</main>
+
+<canvas id="analysisCanvas" style="display:none;"></canvas>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════
+
+const LOOKS = {
+  'neutral-base': {
+    name: 'Neutral Base', emoji: '⚪',
+    params: { contrast: 1.0, saturation: 1.0, lift: 0, warmth: 0, split: 0, mid: 0, shoulder: 0 },
+    kidExplanation: 'Like cleaning a window. Removes the flat log look and gives you a perfect, clean starting point. No style added yet — pure, honest color.',
+    tags: ['baseline', 'neutral', 'clean'],
+    mood: 'neutral', accentColor: '#888'
+  },
+  'natural': {
+    name: 'Natural', emoji: '🍃',
+    params: { contrast: 1.015, saturation: 1.025, lift: 0, warmth: 0.003, split: 0, mid: 0.003, shoulder: 0.01 },
+    kidExplanation: 'Makes things look exactly like your eyes see them in real life. Colors are almost the same as reality, just a tiny bit nicer — like the difference between a dull crayon and a fresh one.',
+    tags: ['realistic', 'everyday', 'natural'],
+    mood: 'neutral-warm', accentColor: '#7ab87a'
+  },
+  'documentary': {
+    name: 'Documentary', emoji: '📹',
+    params: { contrast: 1.03, saturation: 0.91, lift: 0.005, warmth: 0, split: 0, mid: 0.012, shoulder: 0.025 },
+    kidExplanation: 'Like a news show or nature documentary — honest and real. Colors are a little muted so nothing feels fake or "Instagram-y". Makes people trust what they\'re watching.',
+    tags: ['professional', 'journalistic', 'trustworthy'],
+    mood: 'cool-neutral', accentColor: '#6b9ec8'
+  },
+  'cinematic': {
+    name: 'Cinematic', emoji: '🎬',
+    params: { contrast: 1.13, saturation: 0.83, lift: 0.018, warmth: 0.008, split: 0.030, mid: -0.015, shoulder: 0.046 },
+    kidExplanation: 'The Hollywood blockbuster look! Dark dramatic shadows, slightly muted colors, creamy highlights. This is how they make movies look expensive and intense — think Marvel or Star Wars.',
+    tags: ['dramatic', 'film', 'professional', 'dark'],
+    mood: 'dramatic', accentColor: '#c8a86b'
+  },
+  'print-film': {
+    name: 'Print Film', emoji: '🎞️',
+    params: { contrast: 1.20, saturation: 0.89, lift: 0.028, warmth: 0.019, split: 0.013, mid: -0.012, shoulder: 0.065 },
+    kidExplanation: 'Like a photo from an expensive film camera — rich, creamy, with a little warmth. The kind of look you see in fashion magazines or on the cover of a travel book.',
+    tags: ['film', 'warm', 'rich', 'magazine'],
+    mood: 'warm-rich', accentColor: '#d4956a'
+  },
+  'travel-vlog': {
+    name: 'Travel Vlog', emoji: '✈️',
+    params: { contrast: 1.06, saturation: 1.15, lift: 0.004, warmth: 0.012, split: 0.010, mid: 0.023, shoulder: 0.035 },
+    kidExplanation: 'Bright, happy, colorful! Makes everything pop like a travel influencer\'s Instagram. Perfect when you want your audience to feel excited and energized. Think bright blue oceans and vivid sunsets.',
+    tags: ['vibrant', 'bright', 'energetic', 'social'],
+    mood: 'vibrant', accentColor: '#e8c44a'
+  },
+  'teal-orange': {
+    name: 'Teal-Orange', emoji: '🎭',
+    params: { contrast: 1.09, saturation: 1.08, lift: 0.006, warmth: 0.009, split: 0.084, mid: 0.002, shoulder: 0.045 },
+    kidExplanation: 'The superhero movie look! Skin tones glow warm orange while shadows turn teal (blue-green). You\'ve seen this in almost every action or superhero movie. It makes people look heroic and the world look dramatic.',
+    tags: ['action', 'dramatic', 'cinematic', 'popular'],
+    mood: 'complementary', accentColor: '#4ca89e'
+  },
+  'night-city': {
+    name: 'Night City', emoji: '🌃',
+    params: { contrast: 1.11, saturation: 0.96, lift: 0.012, warmth: -0.018, split: 0.027, mid: -0.021, shoulder: 0.038 },
+    kidExplanation: 'Cool, moody city night vibes. Blue-tinted shadows, slightly muted colors — like a detective movie or cyberpunk scene. Perfect for city streets, rooftop shots, nightlife footage.',
+    tags: ['cool', 'urban', 'moody', 'night'],
+    mood: 'cool-dark', accentColor: '#6b9ec8'
+  },
+  'night-neon': {
+    name: 'Night Neon', emoji: '🌈',
+    params: { contrast: 1.13, saturation: 1.26, lift: 0.014, warmth: -0.021, split: -0.044, mid: -0.012, shoulder: 0.075 },
+    kidExplanation: 'Wild nighttime energy! Colors go neon and electric. Perfect for music videos, parties, gaming content, or anywhere you want to feel like a Tokyo arcade at midnight.',
+    tags: ['vibrant', 'night', 'neon', 'party', 'music'],
+    mood: 'neon', accentColor: '#c86bc8'
+  },
+  'golden-hour': {
+    name: 'Golden Hour', emoji: '🌅',
+    params: { contrast: 0.98, saturation: 1.06, lift: 0.013, warmth: 0.058, split: 0.025, mid: 0.021, shoulder: 0.052 },
+    kidExplanation: 'Looks like you filmed everything during that magical hour before sunset — warm golden glow, soft light. Even if it was actually noon, this makes it feel like a perfect sunset adventure.',
+    tags: ['warm', 'golden', 'romantic', 'sunset'],
+    mood: 'warm-golden', accentColor: '#e8b44a'
+  },
+  'landscape': {
+    name: 'Landscape', emoji: '🏔️',
+    params: { contrast: 1.14, saturation: 1.17, lift: 0.002, warmth: -0.006, split: 0.008, mid: 0.004, shoulder: 0.020 },
+    kidExplanation: 'Makes outdoor colors extra vivid — sky bluer, grass greener, mountains more majestic. Like turning up the saturation on nature specifically. Perfect for travel, hiking, or outdoor adventure content.',
+    tags: ['vivid', 'outdoor', 'nature', 'punchy'],
+    mood: 'vivid-cool', accentColor: '#4ca87a'
+  },
+  'nordic': {
+    name: 'Nordic', emoji: '❄️',
+    params: { contrast: 0.96, saturation: 0.73, lift: 0.022, warmth: -0.034, split: 0.009, mid: 0.013, shoulder: 0.032 },
+    kidExplanation: 'Like a chilly Scandinavian winter morning. Cool bluish shadows, muted colors, quiet and peaceful. The kind of look that says "this is an art film" or "I live in Copenhagen and drink oat milk lattes".',
+    tags: ['cool', 'muted', 'artsy', 'minimal'],
+    mood: 'cool-muted', accentColor: '#8ab4c8'
+  },
+  'vintage': {
+    name: 'Vintage', emoji: '📷',
+    params: { contrast: 0.91, saturation: 0.79, lift: 0.073, warmth: 0.034, split: 0.033, mid: 0.008, shoulder: 0.084 },
+    kidExplanation: 'Like an old photo from the 70s or 80s. Colors are faded and warm, blacks are lifted (not fully black). Like your grandparents\' photo album, or an old Kodak film. Super cozy and nostalgic.',
+    tags: ['retro', 'warm', 'faded', 'nostalgic'],
+    mood: 'warm-faded', accentColor: '#c8906b'
+  },
+  'bleach-bypass': {
+    name: 'Bleach Bypass', emoji: '🩶',
+    params: { contrast: 1.28, saturation: 0.40, lift: 0.014, warmth: -0.006, split: 0.009, mid: -0.018, shoulder: 0.033 },
+    kidExplanation: 'An artsy cinema look where colors almost disappear — very high contrast, almost black and white but with a little color left. Like a graphic novel or a gritty crime movie. Very intense and dramatic.',
+    tags: ['desaturated', 'gritty', 'artistic', 'contrasty'],
+    mood: 'dramatic-desaturated', accentColor: '#888'
+  },
+  'monochrome': {
+    name: 'Monochrome', emoji: '⬛',
+    params: { contrast: 1.16, saturation: 0, lift: 0.008, warmth: 0, split: 0, mid: 0.012, shoulder: 0.037 },
+    kidExplanation: 'No color at all — classic black and white. Very artistic and timeless, like old Hollywood movies or Ansel Adams photography. Makes shapes and shadows more important than colors.',
+    tags: ['black and white', 'artistic', 'timeless', 'classic'],
+    mood: 'bw', accentColor: '#aaa'
+  },
+  'soft-contrast': {
+    name: 'Soft Contrast', emoji: '☁️',
+    params: { contrast: 0.78, saturation: 0.94, lift: 0.025, warmth: 0, split: 0.006, mid: 0.016, shoulder: 0.033 },
+    kidExplanation: 'Gentle and dreamy — lower contrast so everything feels calm and hazy. Like an overcast day or a dreamy music video. Good for emotional, peaceful, or introspective content.',
+    tags: ['soft', 'dreamy', 'gentle', 'minimal'],
+    mood: 'soft', accentColor: '#a8a8c8'
+  },
+  'high-contrast': {
+    name: 'High Contrast', emoji: '⚡',
+    params: { contrast: 1.36, saturation: 1.01, lift: 0, warmth: 0, split: 0, mid: -0.008, shoulder: 0.008 },
+    kidExplanation: 'Punchy and bold — very dark blacks, very bright whites, vivid colors. Super modern and sharp. Great for sports, action, product videos, or any content that needs to feel powerful and bold.',
+    tags: ['punchy', 'bold', 'modern', 'vivid'],
+    mood: 'punchy', accentColor: '#e06060'
+  },
+};
+
+// Optimizer-suggested correction parameters for vid_mall_over_sat.MP4
+const OPTIMIZER_PARAMS = {
+  mid: -0.0040, red: 0.0004, blue: -0.0005, tint: -0.0012,
+  highlights: 0.0021, shadows: 0.0, contrast: -0.0026,
+  intensity: 0.0, compression: 0.0, saturation: 0.0, black: 0.0, white: 0.0
+};
+
+const CORRECTIONS = [
+  { key: 'mid', label: 'Exposure', min: -0.03, max: 0.03, group: 'Exposure & Tone',
+    hint: 'Brighter (↑) or darker (↓) overall image' },
+  { key: 'highlights', label: 'Highlights', min: 0, max: 0.0425, group: 'Exposure & Tone',
+    hint: 'Recover blown-out bright areas' },
+  { key: 'shadows', label: 'Shadows', min: 0, max: 0.025, group: 'Exposure & Tone',
+    hint: 'Lift detail from dark areas' },
+  { key: 'contrast', label: 'Contrast', min: -0.045, max: 0.045, group: 'Exposure & Tone',
+    hint: 'Fine-tune difference between lights and darks' },
+  { key: 'black', label: 'Black Level', min: 0, max: 0.009, group: 'Exposure & Tone',
+    hint: 'Lift the absolute darkest point' },
+  { key: 'white', label: 'White Ceiling', min: -0.012, max: 0, group: 'Exposure & Tone',
+    hint: 'Lower the absolute brightest point' },
+  { key: 'red', label: 'Red Balance', min: -0.016, max: 0.016, group: 'White Balance',
+    hint: 'Add (+) or remove (-) redness' },
+  { key: 'blue', label: 'Blue Balance', min: -0.016, max: 0.016, group: 'White Balance',
+    hint: 'Add (+) or remove (-) blue/coolness' },
+  { key: 'tint', label: 'Green↔Magenta Tint', min: -0.01, max: 0.01, group: 'White Balance',
+    hint: 'Fix green (+) or magenta (-) color cast' },
+  { key: 'saturation', label: 'Saturation Trim', min: -0.045, max: 0.045, group: 'Color',
+    hint: 'Slight color boost (+) or reduction (-)' },
+  { key: 'intensity', label: 'Look Intensity', min: -0.09, max: 0, group: 'Color',
+    hint: 'Dial back (-) the creative look strength' },
+  { key: 'compression', label: 'Tone Compression', min: 0, max: 0.06, group: 'Color',
+    hint: 'Squeeze tonal range to prevent clipping' },
+];
+
+// Wizard questions
+const WIZARD_QUESTIONS = [
+  {
+    id: 'mood', icon: '🎨',
+    question: 'How should the video feel overall?',
+    kidHelp: 'Close your eyes and imagine the perfect version of your video. What feeling does it give you?',
+    options: [
+      { label: 'Dramatic & cinematic', desc: 'Like a blockbuster movie — dark, intense, powerful', emoji: '🎬',
+        scores: { cinematic: 3, 'print-film': 2, 'bleach-bypass': 2, 'high-contrast': 2, 'teal-orange': 1 } },
+      { label: 'Real & authentic', desc: 'What your eyes actually see — honest, clean, trustworthy', emoji: '📷',
+        scores: { natural: 3, documentary: 2, 'neutral-base': 2, 'soft-contrast': 1 } },
+      { label: 'Bright & cheerful', desc: 'Happy, vibrant, energetic — like a fun travel vlog or adventure', emoji: '✨',
+        scores: { 'travel-vlog': 3, 'golden-hour': 2, landscape: 2, 'night-neon': 1 } },
+      { label: 'Moody & atmospheric', desc: 'Mysterious, cool, quiet — like an art photo or indie film', emoji: '🌧️',
+        scores: { nordic: 3, 'night-city': 2, vintage: 2, 'soft-contrast': 2 } },
+    ]
+  },
+  {
+    id: 'temperature', icon: '🌡️',
+    question: 'What color temperature feels right?',
+    kidHelp: 'Think of fire (warm, orange) versus ice (cool, blue). Which vibe does your video need?',
+    options: [
+      { label: 'Warm & golden', desc: 'Orange, amber, sunny tones — cozy and welcoming', emoji: '🔥',
+        scores: { 'golden-hour': 3, 'travel-vlog': 2, vintage: 2, 'print-film': 1, natural: 1 } },
+      { label: 'Cool & blue', desc: 'Blue, teal, icy tones — clean and sophisticated', emoji: '🧊',
+        scores: { nordic: 3, 'night-city': 2, 'teal-orange': 2, 'bleach-bypass': 1 } },
+      { label: 'Neutral — no color cast', desc: 'Balanced whites, natural-looking colors', emoji: '⚪',
+        scores: { 'neutral-base': 3, documentary: 3, natural: 2, monochrome: 1 } },
+      { label: 'Teal + Orange split', desc: 'Skin tones orange, shadows teal — the Hollywood action look', emoji: '🎭',
+        scores: { 'teal-orange': 4, cinematic: 2, 'night-city': 1 } },
+    ]
+  },
+  {
+    id: 'saturation', icon: '🌈',
+    question: 'How colorful should it look?',
+    kidHelp: 'High saturation = colors like a cartoon. Low saturation = like an old photo. Where do you land?',
+    options: [
+      { label: 'Vivid & saturated', desc: 'Colors really pop — Instagram-ready, eye-catching', emoji: '🎨',
+        scores: { 'travel-vlog': 3, landscape: 3, 'night-neon': 2, 'teal-orange': 2 } },
+      { label: 'Slightly boosted', desc: 'A little more vibrant than real life, feels pleasant', emoji: '🌸',
+        scores: { natural: 3, 'golden-hour': 2, cinematic: 1 } },
+      { label: 'Natural / as-is', desc: 'Colors exactly as they looked in real life', emoji: '🍃',
+        scores: { 'neutral-base': 3, documentary: 2, 'night-city': 1 } },
+      { label: 'Desaturated / faded', desc: 'Colors are muted and subtle — artsy, moody, timeless', emoji: '🩶',
+        scores: { nordic: 3, vintage: 3, documentary: 2, 'bleach-bypass': 2, monochrome: 2 } },
+    ]
+  },
+  {
+    id: 'contrast', icon: '⚡',
+    question: 'How punchy should the contrast be?',
+    kidHelp: 'High contrast = very bright whites and very dark blacks. Low contrast = everything in the middle range, hazy.',
+    options: [
+      { label: 'Very punchy', desc: 'Bold shadows, bright highlights — graphic and powerful', emoji: '⚡',
+        scores: { 'high-contrast': 4, 'bleach-bypass': 3, cinematic: 2 } },
+      { label: 'Classic cinematic', desc: 'Creamy highlights, lifted shadows — film-like richness', emoji: '🎞️',
+        scores: { cinematic: 3, 'print-film': 3, 'teal-orange': 2, documentary: 1 } },
+      { label: 'Gentle — natural', desc: 'Close to what a good camera sees naturally', emoji: '🌤️',
+        scores: { natural: 3, 'neutral-base': 3, 'soft-contrast': 2 } },
+      { label: 'Soft & low contrast', desc: 'Dreamy, hazy, gentle — overcast day feel', emoji: '☁️',
+        scores: { 'soft-contrast': 4, nordic: 2, vintage: 2 } },
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+
+let wizardAnswers = {};
+let wizardStep = 0;
+let currentLook = 'neutral-base';
+let correctionValues = { ...OPTIMIZER_PARAMS };
+let compareSplit = 50;
+let isDragging = false;
+let mediaLoaded = false;
+let mediaType = null;   // 'image' | 'video'
+let mediaBlobUrl = null;
+let isSyncing = false;
+
+// ═══════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('section').forEach(s => s.hidden = true);
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.tab).hidden = false;
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// WIZARD
+// ═══════════════════════════════════════════════════════════
+
+function initWizard() {
+  renderProgress();
+  renderQuestion();
+}
+
+function renderProgress() {
+  const prog = document.getElementById('wizardProgress');
+  prog.innerHTML = WIZARD_QUESTIONS.map((_, i) => {
+    const cls = i < wizardStep ? 'done' : (i === wizardStep ? 'active' : '');
+    return `<div class="wizard-step ${cls}"></div>`;
+  }).join('');
+}
+
+function renderQuestion() {
+  const q = WIZARD_QUESTIONS[wizardStep];
+  const content = document.getElementById('wizardContent');
+  content.innerHTML = `
+    <div class="question-card">
+      <div class="question-icon">${q.icon}</div>
+      <div class="question-text">Question ${wizardStep + 1} of ${WIZARD_QUESTIONS.length}: ${q.question}</div>
+      <div class="question-kid">${q.kidHelp}</div>
+      <div class="options-grid">
+        ${q.options.map((o, i) => `
+          <button class="option-btn" onclick="selectAnswer(${i})">
+            <span class="opt-emoji">${o.emoji}</span>
+            <span class="opt-label">${o.label}</span>
+            <span class="opt-desc">${o.desc}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="wizard-nav">
+        ${wizardStep > 0 ? '<button class="btn secondary" onclick="wizardBack()">← Back</button>' : ''}
+      </div>
+    </div>
+  `;
+}
+
+function selectAnswer(optionIndex) {
+  const q = WIZARD_QUESTIONS[wizardStep];
+  wizardAnswers[q.id] = { optionIndex, scores: q.options[optionIndex].scores };
+  wizardStep++;
+  if (wizardStep >= WIZARD_QUESTIONS.length) {
+    showResults();
+  } else {
+    renderProgress();
+    renderQuestion();
+  }
+}
+
+function wizardBack() {
+  if (wizardStep > 0) {
+    wizardStep--;
+    renderProgress();
+    renderQuestion();
+  }
+}
+
+function computeScores() {
+  const totals = {};
+  for (const lookKey of Object.keys(LOOKS)) totals[lookKey] = 0;
+  for (const answer of Object.values(wizardAnswers)) {
+    for (const [lookKey, points] of Object.entries(answer.scores || {})) {
+      if (totals[lookKey] !== undefined) totals[lookKey] += points;
+    }
+  }
+  return totals;
+}
+
+function showResults() {
+  renderProgress();
+  const scores = computeScores();
+  const maxScore = Math.max(...Object.values(scores));
+  const ranked = Object.entries(scores)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+
+  const content = document.getElementById('wizardContent');
+  content.innerHTML = `
+    <div class="results-header">
+      <h2>🎉 Your Perfect Looks</h2>
+      <p class="muted">Based on your answers, here are the top matches.</p>
+    </div>
+    <div class="results-grid">
+      ${ranked.map(([key, score], i) => {
+        const look = LOOKS[key];
+        const pct = maxScore > 0 ? (score / maxScore * 100).toFixed(0) : 0;
+        const labels = ['🥇 Best Match', '🥈 Runner-Up', '🥉 Third Pick'];
+        const params = look.params;
+        return `
+          <div class="result-card rank-${i+1}" onclick="applyLookFromWizard('${key}')">
+            <span class="rank-badge">${labels[i]}</span>
+            <div class="result-emoji">${look.emoji}</div>
+            <div class="result-name">${look.name}</div>
+            <div class="result-score-bar">
+              <div class="result-score-fill" style="width:${pct}%"></div>
+            </div>
+            <div class="result-kid">${look.kidExplanation}</div>
+            <div class="result-params">
+              <span class="param-chip">contrast ${params.contrast.toFixed(2)}</span>
+              <span class="param-chip">sat ${params.saturation.toFixed(2)}</span>
+              <span class="param-chip">warmth ${params.warmth > 0 ? '+' : ''}${params.warmth.toFixed(3)}</span>
+              ${params.split !== 0 ? `<span class="param-chip">split ${params.split > 0 ? '+' : ''}${params.split.toFixed(3)}</span>` : ''}
+            </div>
+            <button class="btn primary apply-btn">Apply this look →</button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+    <div style="text-align:center;margin-top:16px;">
+      <button class="btn secondary" onclick="restartWizard()">↩ Start over</button>
+      <button class="btn" onclick="goToGallery()" style="margin-left:8px;">See all looks →</button>
+    </div>
+  `;
+}
+
+function applyLookFromWizard(lookKey) {
+  currentLook = lookKey;
+  updateLookList();
+  applyFilters();
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('section').forEach(s => s.hidden = true);
+  document.querySelector('[data-tab="compare"]').classList.add('active');
+  document.getElementById('compare').hidden = false;
+}
+
+function restartWizard() {
+  wizardAnswers = {};
+  wizardStep = 0;
+  renderProgress();
+  renderQuestion();
+}
+
+function goToGallery() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('section').forEach(s => s.hidden = true);
+  document.querySelector('[data-tab="gallery"]').classList.add('active');
+  document.getElementById('gallery').hidden = false;
+}
+
+// ═══════════════════════════════════════════════════════════
+// CSS FILTER MAPPING
+// ═══════════════════════════════════════════════════════════
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// Left side: only the 12 correction parameters
+function correctionFilter(c) {
+  c = c || {};
+  const br  = clamp(1 + (c.mid||0)*8 + (c.black||0)*15 + (c.shadows||0)*4, 0.5, 2);
+  const ct  = clamp(1 + (c.contrast||0)*3, 0.5, 2);
+  const sat = clamp(1 + (c.saturation||0)*5, 0, 3);
+  const hue = ((c.red||0) - (c.blue||0)) * -55 + (c.tint||0) * -80;
+  const f = [`brightness(${br.toFixed(3)})`, `contrast(${ct.toFixed(3)})`, `saturate(${sat.toFixed(3)})`];
+  if (Math.abs(hue) > 0.3) f.push(`hue-rotate(${hue.toFixed(1)}deg)`);
+  return f.join(' ');
+}
+
+// Right side: creative look on top (stacked after correction filter)
+function lookFilter(lookKey) {
+  const p = LOOKS[lookKey].params;
+  const br  = clamp(1 + p.lift * 1.4 + p.mid * 0.5 - p.shoulder * 0.28, 0.5, 2);
+  const totalWarmth = p.warmth;
+  const sepia = totalWarmth > 0 ? Math.min(totalWarmth * 5, 0.65) : 0;
+  const hue   = (totalWarmth < 0 ? totalWarmth * -55 : totalWarmth * 14) + p.split * 9;
+  const f = [
+    `brightness(${br.toFixed(3)})`,
+    `contrast(${clamp(p.contrast, 0.5, 2).toFixed(3)})`,
+    `saturate(${clamp(p.saturation, 0, 3).toFixed(3)})`,
+  ];
+  if (sepia > 0.01) f.push(`sepia(${sepia.toFixed(3)})`);
+  if (Math.abs(hue) > 0.3) f.push(`hue-rotate(${hue.toFixed(1)}deg)`);
+  return f.join(' ');
+}
+
+// Combined for gallery previews
+function lookToCssFilter(lookKey, corrections) {
+  return correctionFilter(corrections) + ' ' + lookFilter(lookKey);
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOOK CONTRIBUTION MAPPING — translates look params to correction-param scale
+// so we can show the combined value on each slider
+// ═══════════════════════════════════════════════════════════
+
+function getLookContribution(corrKey, lookKey) {
+  const p = LOOKS[lookKey]?.params;
+  if (!p) return null;
+  switch (corrKey) {
+    // Direct equivalents
+    case 'mid':        return p.mid;
+    // lift → shadows (scale 0.15 → 0.025)
+    case 'shadows':    return p.lift * (0.025 / 0.15);
+    // shoulder → highlights (scale 0.20 → 0.0425)
+    case 'highlights': return p.shoulder * (0.0425 / 0.20);
+    // contrast − 1.0, scaled to correction range ±0.045
+    case 'contrast':   return (p.contrast - 1.0) * (0.045 / 0.45);
+    // saturation − 1.0, scaled to ±0.045
+    case 'saturation': return (p.saturation - 1.0) * (0.045 / 0.50);
+    // warmth red-channel weight ≈ 1.0, scaled to ±0.016
+    case 'red':        return p.warmth * (0.016 / 0.12);
+    // warmth blue-channel weight ≈ −0.93
+    case 'blue':       return p.warmth * (-0.93) * (0.016 / 0.12);
+    // lift partial effect on absolute black
+    case 'black':      return p.lift * (0.009 / 0.15);
+    // shoulder partial effect on white ceiling
+    case 'white':      return -p.shoulder * (0.012 / 0.20);
+    // no meaningful equivalent for intensity / compression / tint
+    default:           return null;
+  }
+}
+
+function updateLookMarkers() {
+  for (const def of CORRECTIONS) {
+    const contrib = getLookContribution(def.key, currentLook);
+    const marker  = document.getElementById('lmark_' + def.key);
+    const cvalEl  = document.getElementById('cval_'  + def.key);
+    if (!marker || !cvalEl) continue;
+
+    if (contrib === null) {
+      marker.style.display  = 'none';
+      cvalEl.style.display  = 'none';
+      continue;
+    }
+
+    const corrVal  = correctionValues[def.key] ?? 0;
+    const combined = corrVal + contrib;
+    // Position as % of track, clamped to [0,100]
+    const pct = Math.max(0, Math.min(100,
+      (combined - def.min) / (def.max - def.min) * 100));
+    marker.style.left    = pct + '%';
+    marker.style.display = 'block';
+
+    cvalEl.textContent   = (combined >= 0 ? '+' : '') + combined.toFixed(4);
+    cvalEl.style.display = 'block';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// COMPARE TAB — Sliders & Look list
+// ═══════════════════════════════════════════════════════════
+
+function initCompare() {
+  buildLookList();
+  buildSliders();
+  buildMetricsUI();
+  initDropZone();
+  initCompareSlider();
+  initWebGL();
+  initLutDrop();
+  autoLoadFromPreload();
+}
+
+// ═══════════════════════════════════════════════════════════
+// PREVIEW-SERVER AUTOLOAD (window.__LUT_STUDIO_PRELOAD__)
+// ═══════════════════════════════════════════════════════════
+// Populated only when this page was served by color_engine.preview
+// (the `adaptive-lut --preview`/`--edit` flag, or the lut-studio skill).
+// Absent when the file is opened directly (file://) — manual drag-and-drop
+// still works exactly as before in that case.
+
+async function fetchAsFile(ref, mimeType) {
+  const resp = await fetch(ref.url);
+  if (!resp.ok) throw new Error(`${ref.url} → HTTP ${resp.status}`);
+  const blob = await resp.blob();
+  const file = new File([blob], ref.name, { type: mimeType || blob.type || 'application/octet-stream' });
+  if (ref.path) file.__knownPath = ref.path; // real server-known path; browsers never expose this for picked/dropped files
+  return file;
+}
+
+async function autoLoadFromPreload() {
+  const pre = window.__LUT_STUDIO_PRELOAD__;
+  if (!pre) return;
+  try {
+    if (pre.video) loadMedia(await fetchAsFile(pre.video));
+    const lutFiles = [];
+    if (pre.vendor) lutFiles.push(await fetchAsFile(pre.vendor, 'text/plain'));
+    if (pre.look) lutFiles.push(await fetchAsFile(pre.look, 'text/plain'));
+    if (lutFiles.length) handleLutFiles(lutFiles);
+    if (pre.adaptation) handleOptimizerFile(await fetchAsFile(pre.adaptation, 'application/json'), pre.adaptation.path);
+  } catch (err) {
+    console.error('Auto-load from preview server failed:', err);
+  }
+}
+
+function buildLookList() {
+  const container = document.getElementById('lookList');
+  container.innerHTML = Object.entries(LOOKS).map(([key, look]) => `
+    <div class="look-item ${key === currentLook ? 'active' : ''}" data-look="${key}" onclick="selectLook('${key}')">
+      <span class="look-emoji">${look.emoji}</span>
+      <div>
+        <div class="look-name">${look.name}</div>
+        <div class="look-tags">${look.tags.slice(0, 2).join(' · ')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateLookList() {
+  document.querySelectorAll('.look-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.look === currentLook);
+  });
+  const lookEl = document.getElementById('metricsLookName');
+  if (lookEl) lookEl.textContent = LOOKS[currentLook]?.name || 'Look';
+  applyFilters();
+  updateLookMarkers();
+  scheduleMetrics();
+}
+
+function selectLook(key) {
+  currentLook = key;
+  updateLookList();
+}
+
+function buildSliders() {
+  const container = document.getElementById('sliderContainer');
+  let lastGroup = '';
+  let html = '';
+  for (const def of CORRECTIONS) {
+    if (def.group !== lastGroup) {
+      html += `<div class="slider-group-label">${def.group}</div>`;
+      lastGroup = def.group;
+    }
+    const val = correctionValues[def.key] ?? 0;
+    const step = ((def.max - def.min) / 200).toFixed(5);
+    html += `
+      <div class="slider-row">
+        <label title="${def.hint}">${def.label}</label>
+        <div class="slider-track-wrap">
+          <input type="range" id="slider_${def.key}"
+            min="${def.min}" max="${def.max}" step="${step}" value="${val}"
+            oninput="onSlider('${def.key}', this.value)">
+          <div class="look-marker" id="lmark_${def.key}"></div>
+        </div>
+        <div class="val-group">
+          <span class="slider-val" id="val_${def.key}">${formatVal(val)}</span>
+          <span class="combined-val" id="cval_${def.key}"></span>
+        </div>
+      </div>
+    `;
+  }
+  html += `
+    <div style="margin-top:10px;">
+      <button class="btn" onclick="loadOptimizerSmart()" style="font-size:11px;width:100%;">
+        📊 Load optimizer recommendations
+      </button>
+      <input type="file" id="optimizerFileInput" accept=".json,application/json" style="display:none"
+        onchange="if(this.files[0]) handleOptimizerFile(this.files[0]); this.value='';">
+      <p class="muted" style="font-size:10px; margin-top:5px; line-height:1.5;">
+        Opened via <code>adaptive-lut --preview</code>/<code>--edit</code> or the <b>lut-studio</b> skill? This button
+        already knows the right <code>adaptation.json</code> — click it directly.<br>
+        Otherwise, upload <code>adaptation.json</code> from an <b>adaptive-lut</b> run — the one produced by:<br>
+        <code style="font-size:9.5px;">python3 .agents/skills/adaptive-lut/scripts/run.py &lt;clip&gt; --out reports/adaptive-lut --look Original/&lt;look&gt;.cube</code><br>
+        it's the file at <code>&lt;output folder&gt;/adaptation.json</code> (also accepts a JSON exported by "Copy correction params" above).
+      </p>
+      <p style="text-align:right; margin-top:2px;">
+        <a href="#" style="font-size:10px;" onclick="event.preventDefault(); document.getElementById('optimizerFileInput').click();">Choose a different file…</a>
+      </p>
+      <div id="optimizerStatus" style="font-size:10px; margin-top:4px;"></div>
+    </div>
+    <div class="slider-legend">
+      <span><span class="dot"></span>Your correction (left side)</span>
+      <span><span class="bar"></span>Combined with look (right side)</span>
+    </div>
+  `;
+  container.innerHTML = html;
+  updateLookMarkers();
+}
+
+function formatVal(v) {
+  const n = parseFloat(v);
+  if (n === 0) return '0';
+  return (n > 0 ? '+' : '') + n.toFixed(4);
+}
+
+function onSlider(key, rawVal) {
+  const val = parseFloat(rawVal);
+  correctionValues[key] = val;
+  document.getElementById('val_' + key).textContent = formatVal(val);
+  applyFilters();
+  updateLookMarkers();
+  scheduleMetrics();
+}
+
+function resetSliders() {
+  for (const def of CORRECTIONS) {
+    correctionValues[def.key] = 0;
+    const el = document.getElementById('slider_' + def.key);
+    if (el) el.value = 0;
+    const valEl = document.getElementById('val_' + def.key);
+    if (valEl) valEl.textContent = '0';
+  }
+  applyFilters();
+  updateLookMarkers();
+  scheduleMetrics();
+}
+
+const CORRECTION_KEYS = new Set(CORRECTIONS.map(def => def.key));
+
+function applyCorrectionParams(params) {
+  for (const [key, val] of Object.entries(params)) {
+    if (!CORRECTION_KEYS.has(key) || typeof val !== 'number') continue;
+    correctionValues[key] = val;
+    const el = document.getElementById('slider_' + key);
+    if (el) el.value = val;
+    const valEl = document.getElementById('val_' + key);
+    if (valEl) valEl.textContent = formatVal(val);
+  }
+  applyFilters();
+  updateLookMarkers();
+  scheduleMetrics();
+}
+
+function matchLookName(name) {
+  if (!name) return null;
+  const norm = String(name).toLowerCase().replace(/_/g, '-');
+  return Object.keys(LOOKS).find(k => k === norm) || null;
+}
+
+// Accepts:
+//  - a real adaptive-lut adaptation.json: { decision: { parameters: {...}, accepted, reason }, look: { name } }
+//  - a "Copy correction params" export: { look, corrections: {...} }
+//  - a bare flat object of correction keys: { mid: ..., red: ..., ... }
+function extractOptimizerPayload(data) {
+  if (data && data.decision && data.decision.parameters) {
+    return { params: data.decision.parameters, lookName: data.look?.name,
+      note: data.decision.reason, accepted: data.decision.accepted };
+  }
+  if (data && data.corrections) {
+    return { params: data.corrections, lookName: data.look };
+  }
+  if (data && data.parameters) {
+    return { params: data.parameters, lookName: data.look?.name };
+  }
+  if (data && typeof data === 'object') {
+    return { params: data, lookName: null };
+  }
+  return null;
+}
+
+// knownPath: the real absolute filesystem path, only available when this
+// file came from the preview server (browsers never expose a manually
+// picked/dropped file's real path — File.name is all they allow).
+function handleOptimizerFile(file, knownPath) {
+  const status = document.getElementById('optimizerStatus');
+  const reader = new FileReader();
+  reader.onload = e => {
+    let data;
+    try { data = JSON.parse(e.target.result); }
+    catch (err) { if (status) status.innerHTML = `<span style="color:var(--warn)">Not valid JSON: ${err.message}</span>`; return; }
+
+    const payload = extractOptimizerPayload(data);
+    const found = payload && Object.keys(payload.params).some(k => CORRECTION_KEYS.has(k));
+    if (!found) {
+      if (status) status.innerHTML = `<span style="color:var(--warn)">⚠ No recognizable correction parameters in this file — expected an adaptation.json from the adaptive-lut skill.</span>`;
+      return;
+    }
+
+    applyCorrectionParams(payload.params);
+
+    const lookKey = matchLookName(payload.lookName);
+    if (lookKey) selectLook(lookKey);
+
+    if (status) {
+      const displayPath = knownPath || file.path || file.name;
+      const parts = [`✓ Loaded ${displayPath}`];
+      if (lookKey) parts.push(`· look: ${LOOKS[lookKey].name}`);
+      if (payload.accepted === false) parts.push('· ⚠ optimizer marked NOT accepted');
+      if (payload.note) parts.push(`· ${payload.note}`);
+      status.innerHTML = `<span style="color:var(--good)">${parts.join(' ')}</span>`;
+    }
+  };
+  reader.readAsText(file);
+}
+
+// Click behavior for "Load optimizer recommendations": if this page was
+// opened by the preview server, it already knows the right adaptation.json —
+// use it directly instead of making the user pick a file. Otherwise fall
+// back to the manual file picker (browsers can't discover local files on
+// their own; see autoLoadFromPreload above for how the server-known case works).
+function loadOptimizerSmart() {
+  const pre = window.__LUT_STUDIO_PRELOAD__;
+  if (pre && pre.adaptation) {
+    fetchAsFile(pre.adaptation, 'application/json')
+      .then(file => handleOptimizerFile(file, pre.adaptation.path))
+      .catch(err => {
+        const status = document.getElementById('optimizerStatus');
+        if (status) status.innerHTML = `<span style="color:var(--warn)">Could not reload ${pre.adaptation.path}: ${err.message}</span>`;
+      });
+  } else {
+    document.getElementById('optimizerFileInput').click();
+  }
+}
+
+function applyFilters() {
+  const corrF = correctionFilter(correctionValues);
+  const fullF = corrF + ' ' + lookFilter(currentLook);
+  if (!glActive) {
+    ['imgLeft', 'videoLeft'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.filter = corrF;
+    });
+    ['imgRight', 'videoRight'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.filter = fullF;
+    });
+  }
+  const lbl = document.getElementById('labelRight');
+  if (lbl) lbl.textContent = '+ ' + (LOOKS[currentLook]?.name || 'Look');
+  if (glActive) renderGL();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MEDIA LOADING — single drop zone
+// ═══════════════════════════════════════════════════════════
+
+function initDropZone() {
+  const drop = document.getElementById('dropMedia');
+  const file = document.getElementById('fileMedia');
+  drop.addEventListener('click', () => file.click());
+  file.addEventListener('change', e => { if (e.target.files[0]) loadMedia(e.target.files[0]); });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag-over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) loadMedia(e.dataTransfer.files[0]);
+  });
+}
+
+function loadMedia(file) {
+  if (mediaBlobUrl) URL.revokeObjectURL(mediaBlobUrl);
+  mediaBlobUrl = URL.createObjectURL(file);
+  mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+  mediaLoaded = true;
+  compareSplit = 50;
+
+  document.getElementById('comparePlaceholder').style.display = 'none';
+  document.getElementById('dividerLine').style.display = 'block';
+  document.getElementById('labelLeft').style.display = 'block';
+  document.getElementById('labelRight').style.display = 'block';
+
+  if (mediaType === 'video') {
+    setupVideoMode(mediaBlobUrl);
+  } else {
+    setupImageMode(mediaBlobUrl);
+  }
+  updateDividerPos();
+  applyFilters();
+  resizeGLCanvas();
+}
+
+function setupImageMode(url) {
+  stopGLLoop();
+  document.getElementById('imageModeWrap').style.display = 'block';
+  document.getElementById('videoModeWrap').style.display = 'none';
+  document.getElementById('videoControls').style.display = 'none';
+  const imgL = document.getElementById('imgLeft');
+  imgL.onload = () => { analyzeAll(); if (glActive) renderGL(); };
+  imgL.src = url;
+  document.getElementById('imgRight').src = url;
+}
+
+function setupVideoMode(url) {
+  document.getElementById('imageModeWrap').style.display = 'none';
+  document.getElementById('videoModeWrap').style.display = 'block';
+  document.getElementById('videoControls').style.display = 'flex';
+
+  // Fresh elements to clear old listeners
+  const oldL = document.getElementById('videoLeft');
+  const oldR = document.getElementById('videoRight');
+  const newL = document.createElement('video');
+  const newR = document.createElement('video');
+  ['playsinline', 'preload'].forEach(a => { newL.setAttribute(a, ''); newR.setAttribute(a, ''); });
+  newL.id = 'videoLeft'; newR.id = 'videoRight';
+  newL.style.cssText = oldL.style.cssText;
+  newR.style.cssText = oldR.style.cssText;
+  newL.muted = true; newR.muted = true;
+  oldL.parentNode.replaceChild(newL, oldL);
+  oldR.parentNode.replaceChild(newR, oldR);
+
+  newL.src = url;
+  newR.src = url;
+
+  newL.addEventListener('play', () => {
+    newR.currentTime = newL.currentTime;
+    newR.play().catch(() => {});
+    document.getElementById('playBtn').textContent = '⏸';
+    startGLLoop();
+  });
+  newL.addEventListener('pause', () => {
+    newR.pause();
+    document.getElementById('playBtn').textContent = '▶';
+    stopGLLoop();
+  });
+  newL.addEventListener('seeked', () => {
+    if (!isSyncing) { isSyncing = true; newR.currentTime = newL.currentTime; setTimeout(() => isSyncing = false, 80); }
+    scheduleMetrics();
+    if (glActive) renderGL();
+  });
+  newL.addEventListener('timeupdate', updateVideoUI);
+  newL.addEventListener('loadedmetadata', updateVideoUI);
+  newL.addEventListener('loadeddata', () => analyzeAll());
+  newL.addEventListener('canplay', () => {
+    // canplay guarantees first frame is decoded — safe for gl.texImage2D
+    if (glActive) renderGL();
+  });
+
+  applyFilters(); // filter on new elements
+}
+
+// ─── Video controls ───
+
+function togglePlay() {
+  const v = document.getElementById('videoLeft');
+  if (!v) return;
+  if (v.paused) v.play(); else v.pause();
+}
+
+function onSeekInput(val) {
+  const v = document.getElementById('videoLeft');
+  if (v && v.duration) { v.currentTime = v.duration * val / 100; }
+}
+
+function toggleMute() {
+  const v = document.getElementById('videoLeft');
+  const v2 = document.getElementById('videoRight');
+  if (!v) return;
+  v.muted = !v.muted;
+  v2.muted = v.muted;
+  document.getElementById('muteBtn').textContent = v.muted ? '🔇' : '🔊';
+}
+
+function updateVideoUI() {
+  const v = document.getElementById('videoLeft');
+  if (!v || !v.duration) return;
+  const pct = (v.currentTime / v.duration * 100).toFixed(2);
+  document.getElementById('seekBar').value = pct;
+  document.getElementById('timeDisplay').textContent = `${fmtTime(v.currentTime)} / ${fmtTime(v.duration)}`;
+}
+
+function fmtTime(s) {
+  if (!s || isNaN(s)) return '0:00';
+  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// COMPARE DRAG SLIDER
+// ═══════════════════════════════════════════════════════════
+
+function initCompareSlider() {
+  const container = document.getElementById('compareContainer');
+  container.addEventListener('mousedown', startDrag);
+  container.addEventListener('touchstart', startDrag, { passive: true });
+  window.addEventListener('mousemove', onDrag);
+  window.addEventListener('touchmove', onDrag, { passive: true });
+  window.addEventListener('mouseup', () => isDragging = false);
+  window.addEventListener('touchend', () => isDragging = false);
+}
+
+function startDrag(e) {
+  if (!mediaLoaded) return;
+  isDragging = true;
+  updateSplit(e);
+}
+
+function onDrag(e) {
+  if (!isDragging || !mediaLoaded) return;
+  updateSplit(e);
+}
+
+function updateSplit(e) {
+  const rect = document.getElementById('compareContainer').getBoundingClientRect();
+  const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  compareSplit = Math.max(2, Math.min(98, (x / rect.width) * 100));
+  updateDividerPos();
+}
+
+function updateDividerPos() {
+  const sp = compareSplit;
+  const cp = `inset(0 0 0 ${sp}%)`;
+  const imgWrap = document.getElementById('imgRightWrap');
+  const vidWrap = document.getElementById('videoRightWrap');
+  if (imgWrap) imgWrap.style.clipPath = cp;
+  if (vidWrap) vidWrap.style.clipPath = cp;
+  const line = document.getElementById('dividerLine');
+  if (line) line.style.left = sp + '%';
+  if (glActive) renderGL();
+}
+
+// ═══════════════════════════════════════════════════════════
+// METRICS ANALYSIS
+// ═══════════════════════════════════════════════════════════
+
+let metricsTimer = null;
+function scheduleMetrics() {
+  if (!mediaLoaded) return;
+  clearTimeout(metricsTimer);
+  metricsTimer = setTimeout(analyzeAll, 400);
+}
+
+function buildMetricsUI() {
+  const ROWS = [
+    { prefix: 'left',  dotClass: 'dot-left',  label: 'Left — Vendor LUT + Corrections' },
+    { prefix: 'right', dotClass: 'dot-right', label: 'Right — Corrections + <span id="metricsLookName">Look</span>' },
+    { prefix: 'raw',   dotClass: 'dot-raw',   label: 'Raw Input <span id="logWarning" class="log-warn" style="display:none;">⚠ Log-encoded — low chroma expected</span>' },
+  ];
+  const CARDS = [
+    { key: 'luma',   label: 'Median Luma', unit: '%' },
+    { key: 'chroma', label: 'Chroma',      unit: '%' },
+    { key: 'rg',     label: 'R/G Ratio',   unit: '' },
+    { key: 'bg',     label: 'B/G Ratio',   unit: '' },
+  ];
+  let html = '';
+  for (const row of ROWS) {
+    html += `<div class="metrics-row-label"><span class="side-dot ${row.dotClass}"></span>${row.label}</div>`;
+    html += `<div class="metrics-grid">`;
+    for (const card of CARDS) {
+      const id = `metric_${row.prefix}_${card.key}`;
+      html += `<div class="metric-card">
+        <div class="metric-label">${card.label}</div>
+        <div><span class="metric-value" id="${id}">—</span>${card.unit ? `<span class="metric-unit"> ${card.unit}</span>` : ''}</div>
+        <div class="metric-bar"><div class="metric-bar-fill good" id="${id}Bar" style="width:0%"></div></div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  document.getElementById('metricsSection').innerHTML = html;
+}
+
+function analyzeAll() {
+  if (!mediaLoaded) return;
+  const lookEl = document.getElementById('metricsLookName');
+  if (lookEl) lookEl.textContent = LOOKS[currentLook]?.name || 'Look';
+  if (glActive && vendorLut) { analyzeAllGL(); return; }
+  const corrF = correctionFilter(correctionValues);
+  const fullF = corrF + ' ' + lookFilter(currentLook);
+  if (mediaType === 'video') {
+    const v = document.getElementById('videoLeft');
+    if (v && v.readyState >= 2) runThreeAnalyses(v, corrF, fullF);
+  } else {
+    const img = new Image();
+    img.onload = () => runThreeAnalyses(img, corrF, fullF);
+    img.src = mediaBlobUrl;
+  }
+}
+
+function runThreeAnalyses(source, corrF, fullF) {
+  const canvas = document.getElementById('analysisCanvas');
+  canvas.width = 320; canvas.height = 180;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const W = 320, H = 180;
+
+  ctx.filter = 'none';
+  ctx.drawImage(source, 0, 0, W, H);
+  displayMetrics('raw', ctx.getImageData(0, 0, W, H).data);
+
+  ctx.filter = corrF;
+  ctx.drawImage(source, 0, 0, W, H);
+  displayMetrics('left', ctx.getImageData(0, 0, W, H).data);
+
+  ctx.filter = fullF;
+  ctx.drawImage(source, 0, 0, W, H);
+  displayMetrics('right', ctx.getImageData(0, 0, W, H).data);
+
+  ctx.filter = 'none';
+}
+
+function displayMetrics(prefix, data) {
+  const lumaVals = [], rVals = [], gVals = [], bVals = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]/255, g = data[i+1]/255, b = data[i+2]/255;
+    lumaVals.push(0.2126*r + 0.7152*g + 0.0722*b);
+    rVals.push(r); gVals.push(g); bVals.push(b);
+  }
+  lumaVals.sort((a, b) => a - b);
+  const n = lumaVals.length;
+  const medLuma = lumaVals[Math.floor(n / 2)] * 100;
+  const avgR = rVals.reduce((a,b) => a+b) / n;
+  const avgG = gVals.reduce((a,b) => a+b) / n;
+  const avgB = bVals.reduce((a,b) => a+b) / n;
+  let chromaSum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r=data[i]/255, g=data[i+1]/255, b=data[i+2]/255;
+    const l=0.2126*r+0.7152*g+0.0722*b;
+    chromaSum += Math.sqrt((r-l)**2+(g-l)**2+(b-l)**2);
+  }
+  const chroma = chromaSum/n*100;
+  const rg = avgG>0.001 ? avgR/avgG : 1;
+  const bg = avgG>0.001 ? avgB/avgG : 1;
+
+  setMetric(`metric_${prefix}_luma`, medLuma.toFixed(1), medLuma/100,
+    medLuma>=35&&medLuma<=65?'good':(medLuma>=20&&medLuma<=80?'warn':'danger'));
+  setMetric(`metric_${prefix}_chroma`, chroma.toFixed(1), chroma/20,
+    chroma>=3&&chroma<=10?'good':(chroma<3?'warn':'danger'));
+  setMetric(`metric_${prefix}_rg`, rg.toFixed(3), Math.min(1,rg/2),
+    Math.abs(rg-1)<0.08?'good':(Math.abs(rg-1)<0.15?'warn':'danger'));
+  setMetric(`metric_${prefix}_bg`, bg.toFixed(3), Math.min(1,bg/2),
+    Math.abs(bg-1)<0.08?'good':(Math.abs(bg-1)<0.15?'warn':'danger'));
+
+  if (prefix === 'raw') {
+    const warn = document.getElementById('logWarning');
+    if (warn) warn.style.display = chroma < 2 ? 'inline' : 'none';
+  }
+}
+
+function setMetric(id, value, barFraction, barClass) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+  const bar = document.getElementById(id + 'Bar');
+  if (bar) {
+    bar.style.width = (Math.max(0, Math.min(1, barFraction)) * 100) + '%';
+    bar.className = 'metric-bar-fill ' + barClass;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// WEBGL LUT PIPELINE
+// ═══════════════════════════════════════════════════════════
+
+let gl = null, glProg = null, uloc = {};
+let srcTex = null, vendorLut = null, analysisFbo = null;
+const lookLuts = {};
+let glActive = false, rafId = null, rvfcId = null;
+let forceSplitX = null; // override compareSplit during full-frame video export
+let recordingTrack = null; // manual-mode CanvasCaptureMediaStreamTrack while exporting video
+
+const VERT_SRC = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main(){
+  v_uv = a_pos*0.5+0.5;
+  v_uv.y = 1.0-v_uv.y;
+  gl_Position = vec4(a_pos,0.0,1.0);
+}`;
+
+const FRAG_SRC = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp sampler3D;
+uniform sampler2D u_src;
+uniform sampler3D u_vendor;
+uniform sampler3D u_look;
+uniform bool u_hasVendor, u_hasLook, u_useLookFallback;
+uniform float u_vendorSz, u_lookSz, u_splitX;
+uniform float u_mid,u_highlights,u_shadows,u_contrast,u_saturation;
+uniform float u_red,u_blue,u_tint,u_black,u_white,u_intensity,u_compression;
+uniform float u_lookSat,u_lookContrast,u_lookBr,u_lookWarmth,u_lookSepia;
+in vec2 v_uv;
+out vec4 fragColor;
+const vec3 LUM=vec3(0.2126,0.7152,0.0722);
+vec3 lut3(sampler3D t,vec3 c,float sz){
+  float s=(sz-1.0)/sz,b=0.5/sz;
+  return texture(t,clamp(c,0.0,1.0)*s+b).rgb;
+}
+vec3 correct(vec3 c){
+  float y=dot(c,LUM);
+  c+=vec3((4.0*y*(1.0-y))*u_mid*8.0);
+  c+=vec3(u_black*5.0);
+  c+=vec3((1.0-smoothstep(0.0,0.6,y))*u_shadows*6.0);
+  c-=vec3(smoothstep(0.5,1.0,y)*u_highlights*8.0);
+  c=(c-0.5)*clamp(1.0+u_contrast*3.0,0.5,2.0)+0.5;
+  c+=vec3(u_white*5.0);
+  float ny=dot(c,LUM);
+  c=mix(vec3(ny),c,clamp(1.0+u_saturation*5.0,0.0,3.0));
+  c.r+=u_red*2.0; c.b+=u_blue*2.0; c.g-=u_tint*2.0;
+  if(u_compression>0.001) c=c/(1.0+u_compression*5.0*c);
+  return clamp(c,0.0,1.0);
+}
+vec3 lookFallback(vec3 c){
+  c*=u_lookBr;
+  c=(c-0.5)*u_lookContrast+0.5;
+  float lum=dot(c,LUM);
+  c=mix(vec3(lum),c,u_lookSat);
+  if(u_lookWarmth>0.001) c+=vec3(u_lookWarmth*0.08,u_lookWarmth*0.04,-u_lookWarmth*0.06);
+  if(u_lookWarmth<-0.001) c+=vec3(u_lookWarmth*0.04,0.0,-u_lookWarmth*0.1);
+  if(u_lookSepia>0.001){
+    vec3 sep=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
+    c=mix(c,sep,u_lookSepia);
+  }
+  return clamp(c,0.0,1.0);
+}
+void main(){
+  vec3 c=texture(u_src,v_uv).rgb;
+  if(u_hasVendor) c=lut3(u_vendor,c,u_vendorSz);
+  c=correct(c);
+  if(v_uv.x>u_splitX){
+    if(u_hasLook){
+      vec3 g=lut3(u_look,c,u_lookSz);
+      c=mix(c,g,clamp(1.0+u_intensity*10.0,0.0,1.0));
+    } else if(u_useLookFallback){
+      c=lookFallback(c);
+    }
+  }
+  fragColor=vec4(c,1.0);
+}`;
+
+function glShader(src, type) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+function initWebGL() {
+  const canvas = document.getElementById('gradeCanvas');
+  gl = canvas.getContext('webgl2');
+  if (!gl) { console.warn('WebGL2 unavailable — CSS preview active'); return; }
+
+  glProg = gl.createProgram();
+  gl.attachShader(glProg, glShader(VERT_SRC, gl.VERTEX_SHADER));
+  gl.attachShader(glProg, glShader(FRAG_SRC, gl.FRAGMENT_SHADER));
+  gl.linkProgram(glProg);
+  if (!gl.getProgramParameter(glProg, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(glProg));
+
+  // Cache uniform locations
+  const u = n => gl.getUniformLocation(glProg, n);
+  uloc = { src:u('u_src'), vendor:u('u_vendor'), look:u('u_look'),
+    hasVendor:u('u_hasVendor'), hasLook:u('u_hasLook'),
+    useLookFallback:u('u_useLookFallback'),
+    vendorSz:u('u_vendorSz'), lookSz:u('u_lookSz'), splitX:u('u_splitX'),
+    mid:u('u_mid'), highlights:u('u_highlights'), shadows:u('u_shadows'),
+    contrast:u('u_contrast'), saturation:u('u_saturation'),
+    red:u('u_red'), blue:u('u_blue'), tint:u('u_tint'),
+    black:u('u_black'), white:u('u_white'),
+    intensity:u('u_intensity'), compression:u('u_compression'),
+    lookSat:u('u_lookSat'), lookContrast:u('u_lookContrast'),
+    lookBr:u('u_lookBr'), lookWarmth:u('u_lookWarmth'), lookSepia:u('u_lookSepia') };
+
+  // Full-screen quad
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(glProg, 'a_pos');
+  gl.enableVertexAttribArray(a);
+  gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+
+  // Source texture (image / video frame)
+  srcTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, srcTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  // Analysis FBO at 320×180
+  const aT = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, aT);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 320, 180, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  analysisFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, analysisFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aT, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  resizeGLCanvas();
+  new ResizeObserver(resizeGLCanvas).observe(document.getElementById('compareContainer'));
+}
+
+function resizeGLCanvas() {
+  if (!gl) return;
+  const canvas = document.getElementById('gradeCanvas');
+  const r = document.getElementById('compareContainer').getBoundingClientRect();
+  if (r.width < 1) return;
+  const dpr = Math.min(devicePixelRatio, 2);
+  canvas.width  = Math.round(r.width  * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  canvas.style.width  = r.width  + 'px';
+  canvas.style.height = r.height + 'px';
+  if (glActive) renderGL();
+}
+
+function parseCube(text) {
+  const lines = text.split(/\r?\n/);
+  let size = 0; const vals = [];
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t || t.startsWith('#')) continue;
+    const up = t.toUpperCase();
+    if (up.startsWith('LUT_3D_SIZE')) { size = parseInt(t.split(/\s+/)[1]); continue; }
+    if (up.startsWith('DOMAIN_') || up.startsWith('TITLE')) continue;
+    const p = t.split(/\s+/);
+    if (p.length >= 3 && /^[-+]?\d/.test(p[0]))
+      vals.push(parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]));
+  }
+  if (!size || vals.length !== size * size * size * 3)
+    throw new Error(`Invalid .cube: declared size ${size}, got ${vals.length / 3} entries`);
+  return { data: new Float32Array(vals), size };
+}
+
+function cubeToTex3D(floatData, size) {
+  const n = size * size * size;
+  const u8 = new Uint8Array(n * 3);
+  for (let i = 0; i < n * 3; i++)
+    u8[i] = Math.round(Math.min(1, Math.max(0, floatData[i])) * 255);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_3D, tex);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // RGB rows are not 4-byte aligned
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, size, size, size, 0, gl.RGB, gl.UNSIGNED_BYTE, u8);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // restore default
+  return { tex, size };
+}
+
+function matchLookKey(filename) {
+  const base = filename.replace(/\.cube$/i, '').toLowerCase().replace(/_/g, '-');
+  return Object.keys(LOOKS).find(k => k === base) || null;
+}
+
+function initLutDrop() {
+  const zone = document.getElementById('lutDrop');
+  const inp  = document.getElementById('lutFileInput');
+  if (!zone || !inp) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); handleLutFiles(e.dataTransfer.files); });
+  inp.addEventListener('change', e => { handleLutFiles(e.target.files); inp.value = ''; });
+}
+
+function handleLutFiles(files) {
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+  for (const file of files) {
+    if (!file.name.toLowerCase().endsWith('.cube')) continue;
+    const reader = new FileReader();
+    const fname = file.name;
+    const knownPath = file.__knownPath || null;
+    reader.onload = e => {
+      try {
+        const { data, size } = parseCube(e.target.result);
+        const lookKey = matchLookKey(fname);
+        if (lookKey) {
+          lookLuts[lookKey] = cubeToTex3D(data, size);
+          lookLuts[lookKey].path = knownPath || fname;
+        } else {
+          if (vendorLut) gl.deleteTexture(vendorLut.tex);
+          vendorLut = cubeToTex3D(data, size);
+          vendorLut.path = knownPath || fname;
+          glActive = true;
+          showGLCanvas(true);
+        }
+        updateLutStatus();
+        scheduleMetrics();
+        renderGL();
+      } catch (err) { alert('Could not parse ' + fname + ':\n' + err.message); }
+    };
+    reader.readAsText(file);
+  }
+}
+
+function showGLCanvas(on) {
+  const gc = document.getElementById('gradeCanvas');
+  const iw = document.getElementById('imageModeWrap');
+  const vw = document.getElementById('videoModeWrap');
+  gc.style.display = on ? 'block' : 'none';
+  if (iw) iw.style.visibility = on ? 'hidden' : '';
+  if (vw) vw.style.visibility = on ? 'hidden' : '';
+}
+
+function updateLutStatus() {
+  const el = document.getElementById('lutBadges');
+  if (!el) return;
+  const nLooks = Object.keys(lookLuts).length;
+  const total = Object.keys(LOOKS).length;
+  let html = vendorLut
+    ? `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">Vendor LUT loaded (${vendorLut.size}³) — ${vendorLut.path}</span></div>`
+    : `<div class="lut-badge"><span class="dot miss"></span><span class="miss-text">No vendor LUT — drop it here</span></div>`;
+  if (nLooks > 0) {
+    html += `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text">${nLooks}/${total} look LUTs</span></div>`;
+    for (const [key, tex] of Object.entries(lookLuts)) {
+      html += `<div class="lut-badge"><span class="dot ok"></span><span class="ok-text" style="font-weight:400;">· ${LOOKS[key]?.name || key}: ${tex.path}</span></div>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+function uploadSrcTex() {
+  if (!gl || !srcTex || !mediaLoaded) return;
+  gl.bindTexture(gl.TEXTURE_2D, srcTex);
+  try {
+    if (mediaType === 'video') {
+      const v = document.getElementById('videoLeft');
+      if (v && v.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    } else {
+      const img = document.getElementById('imgLeft');
+      if (img && img.complete && img.naturalWidth) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    }
+  } catch (_) {}
+}
+
+// Resolves how the currently-selected creative look should be applied:
+// a real 3D LUT if one was dropped for this look, else a parametric approximation.
+function getLookRenderState(useLook) {
+  const lookTex = useLook ? lookLuts[currentLook] : null;
+  const useFallback = useLook && !lookTex && !!LOOKS[currentLook];
+  let fallback = null;
+  if (useFallback) {
+    const p = LOOKS[currentLook].params;
+    const br = Math.max(0.5, Math.min(2, 1 + (p.lift||0)*1.4 + (p.mid||0)*0.5 - (p.shoulder||0)*0.28));
+    const warmth = p.warmth || 0;
+    const sepia = warmth > 0 ? Math.min(warmth * 5, 0.65) : 0;
+    fallback = {
+      sat: Math.max(0, Math.min(3, p.saturation ?? 1)),
+      contrast: Math.max(0.5, Math.min(2, p.contrast || 1)),
+      br, warmth, sepia,
+    };
+  }
+  return { lookTex, useFallback, fallback };
+}
+
+function bindUniforms(splitX, useVendor, useLook) {
+  gl.useProgram(glProg);
+  const c = correctionValues;
+  const { lookTex, useFallback, fallback } = getLookRenderState(useLook);
+
+  // Always assign samplers to fixed units to avoid sampler-type conflicts
+  gl.uniform1i(uloc.src, 0);
+  gl.uniform1i(uloc.vendor, 1);
+  gl.uniform1i(uloc.look, 2);
+
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+
+  gl.uniform1i(uloc.hasVendor, useVendor && vendorLut ? 1 : 0);
+  if (useVendor && vendorLut) {
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, vendorLut.tex);
+    gl.uniform1f(uloc.vendorSz, vendorLut.size);
+  }
+
+  gl.uniform1i(uloc.hasLook, lookTex ? 1 : 0);
+  if (lookTex) {
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, lookTex.tex);
+    gl.uniform1f(uloc.lookSz, lookTex.size);
+  }
+
+  gl.uniform1i(uloc.useLookFallback, useFallback ? 1 : 0);
+  if (useFallback) {
+    gl.uniform1f(uloc.lookSat,      fallback.sat);
+    gl.uniform1f(uloc.lookContrast, fallback.contrast);
+    gl.uniform1f(uloc.lookBr,       fallback.br);
+    gl.uniform1f(uloc.lookWarmth,   fallback.warmth);
+    gl.uniform1f(uloc.lookSepia,    fallback.sepia);
+  }
+
+  gl.uniform1f(uloc.splitX, splitX);
+  gl.uniform1f(uloc.mid,         c.mid         ?? 0);
+  gl.uniform1f(uloc.highlights,  c.highlights  ?? 0);
+  gl.uniform1f(uloc.shadows,     c.shadows     ?? 0);
+  gl.uniform1f(uloc.contrast,    c.contrast    ?? 0);
+  gl.uniform1f(uloc.saturation,  c.saturation  ?? 0);
+  gl.uniform1f(uloc.red,         c.red         ?? 0);
+  gl.uniform1f(uloc.blue,        c.blue        ?? 0);
+  gl.uniform1f(uloc.tint,        c.tint        ?? 0);
+  gl.uniform1f(uloc.black,       c.black       ?? 0);
+  gl.uniform1f(uloc.white,       c.white       ?? 0);
+  gl.uniform1f(uloc.intensity,   c.intensity   ?? 0);
+  gl.uniform1f(uloc.compression, c.compression ?? 0);
+}
+
+function renderGL() {
+  if (!gl || !glActive || !mediaLoaded) return;
+  uploadSrcTex();
+  const canvas = document.getElementById('gradeCanvas');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  bindUniforms(forceSplitX !== null ? forceSplitX : compareSplit / 100.0, true, true);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+function startGLLoop() {
+  if (!glActive) return;
+  stopGLLoop();
+  const v = document.getElementById('videoLeft');
+  if (v && typeof v.requestVideoFrameCallback === 'function') {
+    // Paces rendering to actual decoded frames instead of display refresh —
+    // avoids beat-frequency duplication/jitter against the source frame rate.
+    const onFrame = () => {
+      renderGL();
+      if (recordingTrack) recordingTrack.requestFrame();
+      rvfcId = v.requestVideoFrameCallback(onFrame);
+    };
+    rvfcId = v.requestVideoFrameCallback(onFrame);
+  } else {
+    const tick = () => {
+      renderGL();
+      if (recordingTrack) recordingTrack.requestFrame();
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+function stopGLLoop() {
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  if (rvfcId) {
+    const v = document.getElementById('videoLeft');
+    if (v && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(rvfcId);
+    rvfcId = null;
+  }
+  renderGL();
+}
+
+// ═══════════════════════════════════════════════════════════
+// COMBINED LUT BAKE (vendor LUT + corrections → single .cube)
+// ═══════════════════════════════════════════════════════════
+
+const EXPORT_VERT_SRC = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main(){
+  v_uv = a_pos*0.5+0.5;
+  gl_Position = vec4(a_pos,0.0,1.0);
+}`;
+
+const EXPORT_FRAG_SRC = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp sampler3D;
+uniform sampler2D u_identity;
+uniform sampler3D u_vendor;
+uniform sampler3D u_look;
+uniform bool u_hasVendor, u_hasLook, u_useLookFallback;
+uniform float u_vendorSz, u_lookSz, u_intensity;
+uniform float u_mid,u_highlights,u_shadows,u_contrast,u_saturation;
+uniform float u_red,u_blue,u_tint,u_black,u_white,u_compression;
+uniform float u_lookSat,u_lookContrast,u_lookBr,u_lookWarmth,u_lookSepia;
+in vec2 v_uv;
+out vec4 fragColor;
+const vec3 LUM=vec3(0.2126,0.7152,0.0722);
+vec3 lut3(sampler3D t,vec3 c,float sz){
+  float s=(sz-1.0)/sz,b=0.5/sz;
+  return texture(t,clamp(c,0.0,1.0)*s+b).rgb;
+}
+vec3 correct(vec3 c){
+  float y=dot(c,LUM);
+  c+=vec3((4.0*y*(1.0-y))*u_mid*8.0);
+  c+=vec3(u_black*5.0);
+  c+=vec3((1.0-smoothstep(0.0,0.6,y))*u_shadows*6.0);
+  c-=vec3(smoothstep(0.5,1.0,y)*u_highlights*8.0);
+  c=(c-0.5)*clamp(1.0+u_contrast*3.0,0.5,2.0)+0.5;
+  c+=vec3(u_white*5.0);
+  float ny=dot(c,LUM);
+  c=mix(vec3(ny),c,clamp(1.0+u_saturation*5.0,0.0,3.0));
+  c.r+=u_red*2.0; c.b+=u_blue*2.0; c.g-=u_tint*2.0;
+  if(u_compression>0.001) c=c/(1.0+u_compression*5.0*c);
+  return clamp(c,0.0,1.0);
+}
+vec3 lookFallback(vec3 c){
+  c*=u_lookBr;
+  c=(c-0.5)*u_lookContrast+0.5;
+  float lum=dot(c,LUM);
+  c=mix(vec3(lum),c,u_lookSat);
+  if(u_lookWarmth>0.001) c+=vec3(u_lookWarmth*0.08,u_lookWarmth*0.04,-u_lookWarmth*0.06);
+  if(u_lookWarmth<-0.001) c+=vec3(u_lookWarmth*0.04,0.0,-u_lookWarmth*0.1);
+  if(u_lookSepia>0.001){
+    vec3 sep=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
+    c=mix(c,sep,u_lookSepia);
+  }
+  return clamp(c,0.0,1.0);
+}
+void main(){
+  vec3 c=texture(u_identity,v_uv).rgb;
+  if(u_hasVendor) c=lut3(u_vendor,c,u_vendorSz);
+  c=correct(c);
+  if(u_hasLook){
+    vec3 g=lut3(u_look,c,u_lookSz);
+    c=mix(c,g,clamp(1.0+u_intensity*10.0,0.0,1.0));
+  } else if(u_useLookFallback){
+    c=lookFallback(c);
+  }
+  fragColor=vec4(c,1.0);
+}`;
+
+let exportProg = null, exportUloc = null, exportQuad = null;
+
+function initExportProgram() {
+  if (exportProg) return;
+  exportProg = gl.createProgram();
+  gl.attachShader(exportProg, glShader(EXPORT_VERT_SRC, gl.VERTEX_SHADER));
+  gl.attachShader(exportProg, glShader(EXPORT_FRAG_SRC, gl.FRAGMENT_SHADER));
+  gl.linkProgram(exportProg);
+  if (!gl.getProgramParameter(exportProg, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(exportProg));
+  const u = n => gl.getUniformLocation(exportProg, n);
+  exportUloc = { identity:u('u_identity'), vendor:u('u_vendor'), hasVendor:u('u_hasVendor'),
+    vendorSz:u('u_vendorSz'), mid:u('u_mid'), highlights:u('u_highlights'), shadows:u('u_shadows'),
+    contrast:u('u_contrast'), saturation:u('u_saturation'), red:u('u_red'), blue:u('u_blue'),
+    tint:u('u_tint'), black:u('u_black'), white:u('u_white'), compression:u('u_compression'),
+    look:u('u_look'), hasLook:u('u_hasLook'), useLookFallback:u('u_useLookFallback'),
+    lookSz:u('u_lookSz'), intensity:u('u_intensity'),
+    lookSat:u('u_lookSat'), lookContrast:u('u_lookContrast'),
+    lookBr:u('u_lookBr'), lookWarmth:u('u_lookWarmth'), lookSepia:u('u_lookSepia') };
+  exportQuad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, exportQuad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW);
+}
+
+function downloadCombinedLut() {
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+  if (!vendorLut) { alert('Drop a vendor LUT first — this bakes the vendor LUT + your correction sliders into one file.'); return; }
+  bakeLut(true, false);
+}
+
+function downloadCorrectionsLut() {
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+  bakeLut(false, false);
+}
+
+function downloadFullLut() {
+  if (!gl) { alert('WebGL2 is not available in this browser.'); return; }
+  if (!vendorLut) { alert('Drop a vendor LUT first — this bakes vendor LUT + corrections + creative look into one file.'); return; }
+  bakeLut(true, true);
+}
+
+function bakeLut(useVendor, useLook) {
+  initExportProgram();
+  const N = useVendor ? Math.max(33, vendorLut.size) : 33;
+  const W = N, H = N * N;
+
+  // Identity grid: flat index y*W+x = b*N^2 + g*N + r matches .cube's r-fastest order
+  const idData = new Uint8Array(W * H * 3);
+  for (let b = 0; b < N; b++) {
+    for (let g = 0; g < N; g++) {
+      for (let r = 0; r < N; r++) {
+        const flat = b * N * N + g * N + r;
+        idData[flat*3]   = Math.round(r/(N-1)*255);
+        idData[flat*3+1] = Math.round(g/(N-1)*255);
+        idData[flat*3+2] = Math.round(b/(N-1)*255);
+      }
+    }
+  }
+  const idTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, idTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, W, H, 0, gl.RGB, gl.UNSIGNED_BYTE, idData);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+
+  const outTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, outTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outTex, 0);
+
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(exportProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, exportQuad);
+  const a = gl.getAttribLocation(exportProg, 'a_pos');
+  gl.enableVertexAttribArray(a);
+  gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, idTex);
+  gl.uniform1i(exportUloc.identity, 0);
+  gl.uniform1i(exportUloc.vendor, 1);
+  gl.uniform1i(exportUloc.look, 2);
+  gl.uniform1i(exportUloc.hasVendor, useVendor ? 1 : 0);
+  if (useVendor) {
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, vendorLut.tex);
+    gl.uniform1f(exportUloc.vendorSz, vendorLut.size);
+  }
+
+  const { lookTex, useFallback, fallback } = getLookRenderState(useLook);
+  gl.uniform1i(exportUloc.hasLook, lookTex ? 1 : 0);
+  if (lookTex) {
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, lookTex.tex);
+    gl.uniform1f(exportUloc.lookSz, lookTex.size);
+  }
+  gl.uniform1i(exportUloc.useLookFallback, useFallback ? 1 : 0);
+  if (useFallback) {
+    gl.uniform1f(exportUloc.lookSat,      fallback.sat);
+    gl.uniform1f(exportUloc.lookContrast, fallback.contrast);
+    gl.uniform1f(exportUloc.lookBr,       fallback.br);
+    gl.uniform1f(exportUloc.lookWarmth,   fallback.warmth);
+    gl.uniform1f(exportUloc.lookSepia,    fallback.sepia);
+  }
+
+  const c = correctionValues;
+  gl.uniform1f(exportUloc.mid,         c.mid         ?? 0);
+  gl.uniform1f(exportUloc.highlights,  c.highlights  ?? 0);
+  gl.uniform1f(exportUloc.shadows,     c.shadows     ?? 0);
+  gl.uniform1f(exportUloc.contrast,    c.contrast    ?? 0);
+  gl.uniform1f(exportUloc.saturation,  c.saturation  ?? 0);
+  gl.uniform1f(exportUloc.red,         c.red         ?? 0);
+  gl.uniform1f(exportUloc.blue,        c.blue        ?? 0);
+  gl.uniform1f(exportUloc.tint,        c.tint        ?? 0);
+  gl.uniform1f(exportUloc.black,       c.black       ?? 0);
+  gl.uniform1f(exportUloc.white,       c.white       ?? 0);
+  gl.uniform1f(exportUloc.compression, c.compression ?? 0);
+  gl.uniform1f(exportUloc.intensity,   c.intensity   ?? 0);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  const buf = new Uint8Array(W * H * 4);
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fbo);
+  gl.deleteTexture(idTex);
+  gl.deleteTexture(outTex);
+  if (mediaLoaded) { const canvas = document.getElementById('gradeCanvas'); gl.viewport(0, 0, canvas.width, canvas.height); }
+
+  const label = useVendor && useLook
+    ? '# Vendor LUT + Corrections + Creative Look — fully combined, baked by LUT Studio'
+    : useVendor
+      ? '# Vendor LUT + Corrections — baked by LUT Studio'
+      : '# Adaptive Corrections only (no vendor LUT) — baked by LUT Studio';
+  const lines = [
+    label,
+    `LUT_3D_SIZE ${N}`,
+    'DOMAIN_MIN 0.0 0.0 0.0',
+    'DOMAIN_MAX 1.0 1.0 1.0',
+  ];
+  const n = N * N * N;
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    lines.push(`${(buf[o]/255).toFixed(6)} ${(buf[o+1]/255).toFixed(6)} ${(buf[o+2]/255).toFixed(6)}`);
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+  const a2 = document.createElement('a');
+  a2.href = URL.createObjectURL(blob);
+  const filename = useVendor && useLook
+    ? `full_combined_${N}.cube`
+    : useVendor
+      ? `combined_vendor_corrections_${N}.cube`
+      : `adaptive_corrections_${N}.cube`;
+  a2.download = filename;
+  a2.click();
+  URL.revokeObjectURL(a2.href);
+}
+
+function analyzeAllGL() {
+  if (!gl || !analysisFbo || !mediaLoaded) return;
+  uploadSrcTex();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, analysisFbo);
+  gl.viewport(0, 0, 320, 180);
+  const buf = new Uint8Array(320 * 180 * 4);
+
+  // Raw: no vendor LUT, no look
+  bindUniforms(1.0, false, false);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.readPixels(0, 0, 320, 180, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  displayMetrics('raw', buf);
+
+  // Left: vendor LUT + corrections, no look
+  bindUniforms(1.0, true, false);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.readPixels(0, 0, 320, 180, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  displayMetrics('left', buf);
+
+  // Right: vendor LUT + corrections + look
+  bindUniforms(0.0, true, true);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.readPixels(0, 0, 320, 180, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  displayMetrics('right', buf);
+
+  // Restore display
+  const canvas = document.getElementById('gradeCanvas');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+
+// ═══════════════════════════════════════════════════════════
+// GRADED VIDEO EXPORT (high-bitrate real-time capture)
+// ═══════════════════════════════════════════════════════════
+
+const VIDEO_MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.640034',
+  'video/mp4;codecs=h264',
+  'video/mp4',
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+];
+
+function pickVideoMimeType() {
+  for (const m of VIDEO_MIME_CANDIDATES) {
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return '';
+}
+
+function downloadGradedVideo() {
+  if (mediaType !== 'video') { alert('Load a video first — this exports the graded (+Look) video, not a still image.'); return; }
+  if (!gl || !glActive) { alert('Drop a vendor LUT first — the exported video uses the same vendor LUT + corrections + look pipeline as the right-side preview.'); return; }
+  const v = document.getElementById('videoLeft');
+  if (!v || !v.duration) { alert('Video is not ready yet.'); return; }
+
+  const mimeType = pickVideoMimeType();
+  if (!mimeType) { alert('This browser cannot record video (MediaRecorder unsupported).'); return; }
+
+  const btn = document.getElementById('downloadVideoBtn');
+  const originalLabel = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏺ Recording… 0%'; }
+
+  const wasPlaying = !v.paused;
+  const wasMuted = v.muted;
+  v.pause();
+  v.currentTime = 0;
+  v.muted = false; // muted elements can produce a silent captureStream audio track in some browsers
+
+  const canvas = document.getElementById('gradeCanvas');
+  // Manual mode (frameRate 0): we push exactly one capture frame per decoded
+  // source frame via requestFrame() in the render loop, instead of letting
+  // captureStream sample on its own independent clock (which beats against
+  // both the display refresh rate and the source frame rate → jitter).
+  const canvasStream = canvas.captureStream(0);
+  recordingTrack = canvasStream.getVideoTracks()[0];
+  let audioTracks = [];
+  try {
+    const aStream = v.captureStream ? v.captureStream() : v.mozCaptureStream();
+    audioTracks = aStream.getAudioTracks();
+  } catch (_) {}
+  const outStream = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
+
+  const rec = new MediaRecorder(outStream, { mimeType, videoBitsPerSecond: 50_000_000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+
+  function cleanup() {
+    forceSplitX = null;
+    recordingTrack = null;
+    v.muted = wasMuted;
+    v.removeEventListener('timeupdate', onProgress);
+    v.removeEventListener('ended', onEnded);
+    if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
+    updateDividerPos();
+    if (wasPlaying) v.play();
+  }
+
+  function onProgress() {
+    if (btn && v.duration) btn.textContent = `⏺ Recording… ${Math.round(v.currentTime / v.duration * 100)}%`;
+  }
+
+  function onEnded() {
+    rec.stop();
+  }
+
+  rec.onstop = () => {
+    const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
+    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `graded_video.${ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    cleanup();
+  };
+
+  forceSplitX = 0.0; // full-frame: corrections + look, no split line
+  v.addEventListener('timeupdate', onProgress);
+  v.addEventListener('ended', onEnded, { once: true });
+  rec.start();
+  v.play();
+}
+
+// ═══════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════
+
+function copyExportParams() {
+  const params = { ...correctionValues };
+  const look = currentLook;
+  const exportData = { look, corrections: params, cssPreview: lookToCssFilter(look, params) };
+  const text = JSON.stringify(exportData, null, 2);
+
+  document.getElementById('exportBox').style.display = 'block';
+  document.getElementById('exportPre').textContent = text;
+
+  navigator.clipboard?.writeText(text).then(() => {
+    const btn = document.querySelector('[onclick="copyExportParams()"]');
+    if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => btn.textContent = o, 2000); }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// GALLERY
+// ═══════════════════════════════════════════════════════════
+
+const ALL_TAGS = [...new Set(Object.values(LOOKS).flatMap(l => l.tags))].sort();
+let activeTagFilter = null;
+
+function initGallery() {
+  buildFilters();
+  buildGallery();
+}
+
+function buildFilters() {
+  const container = document.getElementById('galleryFilters');
+  container.innerHTML = `
+    <span class="filter-chip active" onclick="filterGallery(null, this)">All</span>
+    ${ALL_TAGS.map(tag => `<span class="filter-chip" onclick="filterGallery('${tag}', this)">${tag}</span>`).join('')}
+  `;
+}
+
+function filterGallery(tag, el) {
+  activeTagFilter = tag;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  buildGallery();
+}
+
+function buildGallery() {
+  const container = document.getElementById('galleryGrid');
+  const entries = Object.entries(LOOKS).filter(([key, look]) =>
+    !activeTagFilter || look.tags.includes(activeTagFilter)
+  );
+
+  container.innerHTML = entries.map(([key, look]) => {
+    const p = look.params;
+    const filter = lookToCssFilter(key, {});
+    const params = [
+      { name: 'C', val: p.contrast, min: 0.5, max: 1.45, label: 'Contrast' },
+      { name: 'S', val: p.saturation, min: 0, max: 1.5, label: 'Saturation' },
+      { name: 'W', val: (p.warmth + 0.12) / 0.24, min: 0, max: 1, label: 'Warmth', raw: p.warmth },
+      { name: 'K', val: (p.contrast - 0.5) / 0.95, min: 0, max: 1, label: 'Contrast relative', raw: p.contrast },
+    ];
+
+    return `
+      <div class="gallery-card ${key === currentLook ? 'selected' : ''}" id="gcard_${key}">
+        <div class="card-preview">
+          <span style="filter:${filter};font-size:48px;">🎞️</span>
+        </div>
+        <div class="card-body">
+          <div class="card-name">${look.emoji} ${look.name}</div>
+          <div class="card-kid">${look.kidExplanation}</div>
+          <div class="card-params">
+            <div class="param-row">
+              <span class="param-name">Contrast</span>
+              <div class="param-bar"><div class="param-bar-fill" style="width:${((p.contrast - 0.5) / 0.95 * 100).toFixed(0)}%;background:#c8a86b;"></div></div>
+              <span style="width:32px;text-align:right;font-size:10px;">${p.contrast.toFixed(2)}</span>
+            </div>
+            <div class="param-row">
+              <span class="param-name">Sat</span>
+              <div class="param-bar"><div class="param-bar-fill" style="width:${(p.saturation / 1.5 * 100).toFixed(0)}%;background:#6bc8c8;"></div></div>
+              <span style="width:32px;text-align:right;font-size:10px;">${p.saturation.toFixed(2)}</span>
+            </div>
+            <div class="param-row">
+              <span class="param-name">Warmth</span>
+              <div class="param-bar"><div class="param-bar-fill" style="width:${((p.warmth + 0.12) / 0.24 * 100).toFixed(0)}%;background:#c8906b;"></div></div>
+              <span style="width:32px;text-align:right;font-size:10px;">${p.warmth > 0 ? '+' : ''}${p.warmth.toFixed(3)}</span>
+            </div>
+            <div class="param-row">
+              <span class="param-name">Lift</span>
+              <div class="param-bar"><div class="param-bar-fill" style="width:${(p.lift / 0.15 * 100).toFixed(0)}%;background:#9bc86b;"></div></div>
+              <span style="width:32px;text-align:right;font-size:10px;">${p.lift.toFixed(3)}</span>
+            </div>
+          </div>
+          <div class="card-tags">
+            ${look.tags.map(t => `<span class="card-tag">${t}</span>`).join('')}
+          </div>
+          <button class="btn card-select-btn" onclick="selectLookFromGallery('${key}')">
+            ${key === currentLook ? '✓ Active' : 'Apply this look'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectLookFromGallery(key) {
+  currentLook = key;
+  updateLookList();
+  buildGallery();
+  // Switch to compare tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('section').forEach(s => s.hidden = true);
+  document.querySelector('[data-tab="compare"]').classList.add('active');
+  document.getElementById('compare').hidden = false;
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+
+initWizard();
+initCompare();
+initGallery();
+</script>
+</body>
+</html>

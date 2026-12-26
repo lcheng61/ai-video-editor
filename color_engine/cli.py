@@ -299,6 +299,12 @@ def main(task, argv=None):
             type=int,
             help="Per-clip soft deadline for starting retries",
         )
+        p.add_argument(
+            "--preview", "--edit",
+            dest="preview",
+            action="store_true",
+            help="Open the result in LUT Studio (browser) for interactive review after generating the grade",
+        )
     args = p.parse_args(argv)
     if task == "adaptive-lut":
         if not args.closed_loop and (
@@ -309,6 +315,8 @@ def main(task, argv=None):
             p.error("Budget must be positive")
         args.max_attempts = args.max_attempts or 5
         args.budget_seconds = args.budget_seconds or 300
+        if args.preview and args.source.is_dir():
+            p.error("--preview/--edit only supports a single clip, not a directory")
     if (args.profile == "log") != bool(args.input_lut):
         p.error("Use an explicit --input-lut only with --profile log")
     args.items, _ = scan([args.library])
@@ -320,7 +328,14 @@ def main(task, argv=None):
         args.choices = read_json(args.choices)
     if task == "shot-matching":
         args.anchor = anchor_for(args)
-    return batch(args, process)
+    result = batch(args, process)
+    if task == "adaptive-lut" and getattr(args, "preview", False) and result == 0:
+        rows = json.loads((args.out / "batch.json").read_text())
+        if rows and rows[0].get("ok"):
+            from .preview import launch_and_wait
+
+            launch_and_wait(args.source.resolve(), Path(rows[0]["output"]))
+    return result
 
 
 def run(task):
