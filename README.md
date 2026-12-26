@@ -28,6 +28,7 @@ For an independent review, follow the [engineering audit brief](INDEPENDENT_AUDI
 | Measure footage color and lighting across shots | [video-color-profiler](.agents/skills/video-color-profiler/SKILL.md) | video_profile.json, sample statistics and palette |
 | Rank compatible looks for each recording | [lut-recommender](.agents/skills/lut-recommender/SKILL.md) | ranking.json with measured penalties |
 | Optimize a look with held-out frames and style constraints | [adaptive-lut](.agents/skills/adaptive-lut/SKILL.md) | grade.cube, adaptation.json and review.html |
+| Interactively review or hand-tune a grade in a browser | [lut-studio](.agents/skills/lut-studio/SKILL.md) | Live WebGL split-view preview, auto-updating metrics, exportable cubes and graded video |
 | Match clip tone and color strength against an anchor | [shot-matching](.agents/skills/shot-matching/SKILL.md) | Per-clip grade.cube, anchor metrics and reviews |
 | Check cube interpolation against Colour Science | [color-validation](.agents/skills/color-validation/SKILL.md) | validation.json with clipping and quality checks |
 | Compare looks on one local frame | [color-viewer](.agents/skills/color-viewer/SKILL.md) | Local review.html and preview images |
@@ -251,6 +252,34 @@ For one clip, replace the directory with its path and omit `--suffix _D`. The de
 Open each output folder's `validation_decision.md` for the verdict and `validation_decision.json` for sample times, measurements and retry feedback. Batch `ok` indicates completion. Check `accepted` before interpreting the result as an improvement. If evidence is insufficient, `grade.cube` retains the original look with its source conversion. Apply it once to the matching input. Decode failure blocks LUT generation.
 
 These provisional checks evaluate sampled color changes and artistic preservation. Inspect flagged results and validate rendered exports separately. Omitting `--closed-loop` keeps the existing optimizer workflow.
+
+## Preview or hand-tune a grade in the browser (LUT Studio)
+
+`lut_studio.html` is a self-contained browser tool with real WebGL 3D-LUT rendering — it stacks the vendor D-Log-to-Rec.709 LUT, 12 correction sliders and a creative look exactly like the real pipeline, with a live split-view comparison and auto-updating frame metrics. Three ways to open it, from least to most automatic:
+
+**Open it directly.** No Python, no server, nothing to generate first.
+
+```sh
+open lut_studio.html
+```
+
+Drag a clip onto the drop zone, drag your vendor LUT and a creative look `.cube` onto the LUT panel, then adjust sliders by hand. Export a combined `.cube`, a corrections-only `.cube`, a full vendor+corrections+look `.cube`, or the graded video itself.
+
+**Review a grade right after generating it.** Add `--preview` (alias `--edit`) to the adaptive-lut command. The clip, vendor LUT, creative look and computed correction sliders load automatically — nothing to drag or upload. The command pauses at a prompt until you press Enter, then continues.
+
+```sh
+.venv/bin/python3 .agents/skills/adaptive-lut/scripts/run.py "$HOME/workplace/videos2/clip.MOV" \
+  --look Original/natural.cube --preview
+```
+
+**Reopen a past report folder.** Use the standalone [lut-studio](.agents/skills/lut-studio/SKILL.md) skill with an existing `adaptation.json`, without rerunning the optimizer.
+
+```sh
+.venv/bin/python3 .agents/skills/lut-studio/scripts/run.py \
+  --video "$HOME/workplace/videos2/clip.MOV" --adaptation reports/adaptive-lut-20261225-120000/adaptation.json
+```
+
+Both CLI paths start a local server bound to 127.0.0.1 that serves only the specific clip, LUT and JSON files involved — never a directory listing. Press Ctrl+C to stop the standalone skill's server when done.
 
 ## Review a whole project locally
 
