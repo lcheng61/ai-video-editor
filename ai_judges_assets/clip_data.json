@@ -1,24 +1,24 @@
 {
   "clip": {
     "source": "vid_mall_over_sat.MP4",
-    "duration": 8.6046,
-    "width": 1920,
-    "height": 1080,
+    "duration": 8.641967,
+    "width": 3840,
+    "height": 2160,
     "input": "D-Log"
   },
   "videos": {
-    "dlog": "ai_judges_assets/mall_dlog.mp4",
-    "orig": "ai_judges_assets/mall_orig.mp4",
-    "cand": "ai_judges_assets/mall_cand.mp4"
+    "dlog": "ai_judges_assets/clip_dlog.mp4",
+    "orig": "ai_judges_assets/clip_orig.mp4",
+    "cand": "ai_judges_assets/clip_cand.mp4"
   },
   "cubes": {
     "vendor_adaptive": "ai_judges_assets/cubes/vendor_adaptive.cube",
     "adaptive_only": "ai_judges_assets/cubes/adaptive_only.cube"
   },
   "adaptation": {
-    "evaluations": 299,
+    "evaluations": 403,
     "loss_before": 0.004735305896389371,
-    "loss_after": 0.004179556656044533,
+    "loss_after": 0.00413745448522384,
     "loss_terms_before": {
       "clipping": 0.0,
       "exposure": 0.0,
@@ -33,38 +33,36 @@
     },
     "loss_terms_after": {
       "clipping": 0.0,
-      "exposure": 2.1372139875916018e-06,
-      "balance": 0.009141459906645872,
-      "highlights": 8.014562742090662e-09,
-      "shadows": 1.461717178644887e-08,
+      "exposure": 1.900144939791708e-06,
+      "balance": 0.00901986294162294,
+      "highlights": 1.4963439136025584e-08,
+      "shadows": 5.960804599001247e-09,
       "skin": 0.0,
-      "style": 0.00013532020613451047,
-      "temporal": 2.563516856638372e-08,
-      "adjustment": 0.002084779143290676,
-      "smoothness": 0.0
+      "style": 0.00012723505329180596,
+      "temporal": 2.879996077618334e-08,
+      "adjustment": 0.002275975623993338,
+      "smoothness": 2.635285748219503e-13
     },
-    "held_out_before": 0.005644476000798769,
-    "held_out_after": 0.004982817160868924,
+    "held_out_before": 0.00564448809386078,
+    "held_out_after": 0.004946480125524102,
     "parameters": {
-      "mid": -0.00026652132543699444,
-      "red": -0.0018963527633926312,
-      "blue": -0.0018977057401826471,
-      "tint": 0.0026791870687507924,
-      "highlights": 0.0004086715635830433,
+      "mid": -0.0002530466771727997,
+      "red": -0.002266305561521506,
+      "blue": -0.0019087994070762207,
+      "tint": 0.002734940357240443,
+      "highlights": 0.0003743938141011554,
       "shadows": 0.0,
-      "contrast": -5.409841094786314e-05,
-      "intensity": 0.0,
+      "contrast": -3.334381982207026e-05,
+      "intensity": -1.8908495684847785e-05,
       "compression": 0.0,
-      "saturation": -4.7768211282526455e-05,
+      "saturation": -7.751403814815882e-05,
       "black": 0.0,
       "white": 0.0
     },
-    "optimizer_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "optimizer_message": "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT",
     "accepted": true,
     "reason": "Improved training and held-out losses within style limits"
   },
-  "vadb": {
-    "delta_overall": 0.78
-  },
+  "vadb": null,
   "qwen": null
 }
