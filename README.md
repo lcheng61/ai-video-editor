@@ -363,6 +363,56 @@ open reports/three-local/review.html
 
 Inspect each model's status in ai_quality.json. A successful technical screen does not imply model availability. DOVER technical and FAST-VQA use identical learned weights in this installation. Their different temporal sampling can produce different results. See the [installation, batch commands, licensing and interpretation guide](docs/local-vqa.md).
 
+## AI Judges explainer — step through the full pipeline in a browser
+
+`ai_judges.html` is a self-contained explainer that walks through every stage of the adaptive LUT pipeline with real data from your footage: the 12-parameter optimizer, the VADB aesthetic score, Qwen's natural-language critique, the tournament-style creative LUT selector and the final fusion verdict. All tabs are linked to `ai_judges_assets/clip_data.json` — swap the clip and reload to see numbers specific to your footage.
+
+**Open it directly** (uses the bundled mall sample clip):
+
+```sh
+open ai_judges.html
+```
+
+**Process a new clip.** Run `regen_assets.sh` from the repository root. It probes the source, calls the adaptive LUT optimizer, renders all comparison and creative LUT videos, generates the correction cubes and writes `clip_data.json`. All long steps print a live progress bar.
+
+```sh
+./regen_assets.sh /path/to/your/clip.MP4
+```
+
+The script auto-detects the camera log profile and look. Override when needed:
+
+```sh
+# Force a specific base look
+./regen_assets.sh clip.MP4 --look Original/documentary.cube
+
+# Footage already converted to Rec.709 (no camera LUT)
+./regen_assets.sh clip.MP4 --profile rec709
+
+# Explicit camera LUT + D-Log M profile
+./regen_assets.sh clip.MP4 --log-mode "D-Log M" --profile log --input-lut ~/LUTs/dlog-m.cube
+```
+
+Reload `ai_judges.html` after the script finishes. The page reads `ai_judges_assets/clip_data.json` on load and updates every video, chart and number to match the new clip. If `clip_data.json` is absent, the bundled sample data is used as a fallback.
+
+**What `regen_assets.sh` produces:**
+
+| File | Description |
+|---|---|
+| `ai_judges_assets/clip_dlog.mp4` | Raw log footage at 960×540 |
+| `ai_judges_assets/clip_orig.mp4` | Camera LUT + neutral-base look applied |
+| `ai_judges_assets/clip_cand.mp4` | Full grade.cube applied |
+| `ai_judges_assets/lut_videos/*.mp4` | 15 creative LUT videos at 640×360 |
+| `ai_judges_assets/cubes/vendor_adaptive.cube` | Combined grade (65³, D-Log input) |
+| `ai_judges_assets/cubes/adaptive_only.cube` | Correction-only cube (33³, Rec.709 input) |
+| `ai_judges_assets/cubes/full_orig_*.cube` | Vendor + adaptive + creative chain (Original Pack looks) |
+| `ai_judges_assets/clip_data.json` | All clip-specific numbers, paths and adaptation results |
+
+`gen_cubes.py` is the Python helper called by the script. Run it directly if you already have `adaptation.json` and just need to regenerate the cube files:
+
+```sh
+python3 gen_cubes.py /path/to/adaptation.json ai_judges_assets/cubes ~/LUTs
+```
+
 ## Professional grade review
 
 Use this workflow to decide whether to keep a proposed grade, identify shots for review and document the decision for the finishing team. **Phase 14** compares two rendered versions of the same edit. **Phase 15** checks how the adaptive LUT was selected. You can run either independently.
