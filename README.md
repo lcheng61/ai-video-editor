@@ -379,17 +379,23 @@ open ai_judges.html
 ./regen_assets.sh /path/to/your/clip.MP4
 ```
 
-The script auto-detects the camera log profile and look. Override when needed:
+The script auto-detects the camera log profile from the file's embedded metadata. **Always pass the original camera file** (e.g. the `.MP4` straight off the card). Transcoded copies — including the pre-rendered `mall_dlog.mp4` and `mall_orig.mp4` in `ai_judges_assets/` — have that metadata stripped and will fail with "No recognized camera profile." For the bundled mall sample, use the original source:
+
+```sh
+./regen_assets.sh videos/vid_mall_over_sat.MP4
+```
+
+Override detection when needed:
 
 ```sh
 # Force a specific base look
 ./regen_assets.sh clip.MP4 --look Original/documentary.cube
 
-# Footage already converted to Rec.709 (no camera LUT)
+# Footage already converted to Rec.709 (no camera LUT needed)
 ./regen_assets.sh clip.MP4 --profile rec709
 
-# Explicit camera LUT + D-Log M profile
-./regen_assets.sh clip.MP4 --log-mode "D-Log M" --profile log --input-lut ~/LUTs/dlog-m.cube
+# Transcoded clip where you know the camera LUT
+./regen_assets.sh clip.mp4 --profile log --input-lut ~/LUTs/dlog-to-rec709.cube
 ```
 
 Reload `ai_judges.html` after the script finishes. The page reads `ai_judges_assets/clip_data.json` on load and updates every video, chart and number to match the new clip. If `clip_data.json` is absent, the bundled sample data is used as a fallback.
