@@ -45,6 +45,8 @@ progress_ffmpeg() {
     if [[ -f "$tmp" ]]; then
       local us
       us=$(grep '^out_time_us=' "$tmp" 2>/dev/null | tail -1 | cut -d= -f2 || echo 0)
+      us="${us//[^0-9]/}"   # strip "N/A" and other non-numeric output
+      us="${us:-0}"
       local secs=$(( us / 1000000 ))
       if (( secs != last && duration > 0 )); then
         local pct=$(( secs * 100 / duration ))
